@@ -245,6 +245,7 @@ export function ContextPanel({
   const [selectedMember, setSelectedMember] = useState<{
     userId: string;
     anchorTop: number;
+    panelLeft: number;
     left: number;
     isMobile: boolean;
   } | null>(null);
@@ -290,10 +291,49 @@ export function ContextPanel({
   useLayoutEffect(() => {
     if (!selectedMember || selectedMember.isMobile || tab !== 'members' || !popoutRef.current) return;
     const el = popoutRef.current;
-    const rect = el.getBoundingClientRect();
-    const maxTop = Math.max(12, window.innerHeight - rect.height - 12);
-    const nextTop = Math.min(Math.max(12, selectedMember.anchorTop), maxTop);
-    el.style.top = `${nextTop}px`;
+
+    const positionPopout = () => {
+      const margin = 12;
+      const gap = 10;
+      const desktopHeader = document.querySelector<HTMLElement>('.desktop-drag-region');
+      const topInset = desktopHeader ? Math.ceil(desktopHeader.getBoundingClientRect().bottom) : 0;
+      const minTop = topInset + margin;
+
+      el.style.maxHeight = `${Math.max(200, window.innerHeight - minTop - margin)}px`;
+
+      const rect = el.getBoundingClientRect();
+      const asideRect = asideRef.current?.getBoundingClientRect();
+      const currentPanelLeft =
+        asideRect && asideRect.width > 0 ? asideRect.left : selectedMember.panelLeft;
+
+      const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+      const nextLeft = Math.min(
+        maxLeft,
+        Math.max(margin, Math.round(currentPanelLeft - rect.width - gap)),
+      );
+
+      const maxTop = Math.max(minTop, window.innerHeight - rect.height - margin);
+      const nextTop = Math.min(Math.max(minTop, Math.round(selectedMember.anchorTop)), maxTop);
+
+      el.style.left = `${nextLeft}px`;
+      el.style.top = `${nextTop}px`;
+    };
+
+    positionPopout();
+
+    window.addEventListener('resize', positionPopout);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(positionPopout) : null;
+    if (ro) {
+      ro.observe(el);
+      if (asideRef.current) {
+        ro.observe(asideRef.current);
+      }
+    }
+
+    return () => {
+      window.removeEventListener('resize', positionPopout);
+      ro?.disconnect();
+    };
   }, [selectedMember, tab, membersMap, voiceStates]);
 
   const adminRole = roles.find((r) => r.name === 'Admin');
@@ -443,12 +483,17 @@ export function ContextPanel({
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     const cardRect = cardEl.getBoundingClientRect();
     const asideRect = asideRef.current?.getBoundingClientRect();
-    const popoutWidth = 320;
-    const panelLeft = asideRect ? asideRect.left : cardRect.left;
-    const left = Math.max(12, panelLeft - popoutWidth - 10);
+    const rootFontSize =
+      typeof window !== 'undefined'
+        ? parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16
+        : 16;
+    const estimatedPopoutWidth = Math.min(rootFontSize * 20, window.innerWidth - 24);
+    const panelLeft = asideRect && asideRect.width > 0 ? asideRect.left : cardRect.left;
+    const left = Math.max(12, Math.round(panelLeft - estimatedPopoutWidth - 10));
     setSelectedMember({
       userId,
       anchorTop: cardRect.top,
+      panelLeft,
       left,
       isMobile,
     });
@@ -1174,7 +1219,7 @@ export function ContextPanel({
                 className={
                   selectedMember.isMobile
                     ? 'w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-2xl border border-cyan-500/35 bg-[#0b1320]/95 backdrop-blur-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] text-white select-text'
-                    : 'fixed z-50 w-80 rounded-2xl border border-cyan-500/35 bg-[#0b1320]/95 backdrop-blur-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden text-white select-text'
+                    : 'fixed z-50 w-80 max-w-[calc(100vw-24px)] rounded-2xl border border-cyan-500/35 bg-[#0b1320]/95 backdrop-blur-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-y-auto overflow-x-hidden text-white select-text'
                 }
               >
                 {/* Banner */}

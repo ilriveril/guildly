@@ -1,6 +1,6 @@
 {
   "name": "@guildly/desktop",
-  "version": "1.0.4",
+  "version": "1.0.0",
   "private": true,
   "description": "Guildly Desktop Client for Windows",
   "author": "Guildly",
