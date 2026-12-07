@@ -1,0 +1,772 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// The single sovereign guild hosted by this instance.
+model Guild {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  iconUrl     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  categories  Category[]
+  channels    Channel[]
+  members     GuildMember[]
+  roles       Role[]
+  invites     Invite[]
+  bots        BotConfig[]
+  webhooks    Webhook[]
+  attachments Attachment[]
+  soundboardSounds SoundboardSound[]
+  customEmojis     CustomEmoji[]
+  playlists        Playlist[]
+  auditLogs   AuditLog[]
+  bans        GuildBan[]
+  vapidPublicKey  String?
+  vapidPrivateKey String?
+}
+
+model User {
+  id              String   @id @default(uuid())
+  username        String   @unique
+  displayName     String
+  /// Argon2id PHC string.
+  passwordHash    String
+  avatarUrl       String?
+  bannerUrl       String?
+  bio             String?
+  /// AES-256-GCM encrypted TOTP secret (iv.tag.ciphertext, base64url).
+  totpSecret      String?
+  totpEnabled     Boolean  @default(false)
+  isInstanceAdmin Boolean  @default(false)
+  isBot           Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  memberships          GuildMember[]
+  messages             Message[]
+  reactions            MessageReaction[]
+  channelParticipants  ChannelParticipant[]
+  channelManagers      ChannelManager[]
+  sessions             Session[]
+  invites              Invite[]
+  botConfig            BotConfig?
+  webhooksCreated      Webhook[]
+  attachmentsUploaded  Attachment[]
+  soundboardSounds     SoundboardSound[]
+  customEmojis         CustomEmoji[]
+  playlists            Playlist[]
+  auditLogs            AuditLog[]
+  bansReceived               GuildBan[]                   @relation("UserBans")
+  bansCreated                GuildBan[]                   @relation("BansCreated")
+  pushSubscriptions          PushSubscription[]
+  channelNotificationSettings ChannelNotificationSetting[]
+  channelPreferences           UserChannelPreference[]
+  categoryPreferences          UserCategoryPreference[]
+  notificationSounds           UserNotificationSound[]
+  notificationSoundPreferences UserNotificationSoundPreference[]
+  entrySound                   UserEntrySound?
+  passwordResetTokens          PasswordResetToken[] @relation("PasswordResetTarget")
+  passwordResetTokensCreated   PasswordResetToken[] @relation("PasswordResetCreator")
+  calendarEventsCreated        CalendarEvent[]      @relation("CalendarEventCreator")
+  calendarRsvps                CalendarEventRsvp[]
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  userId     String
+  /// SHA-256 of the opaque session token. The raw token is never stored.
+  tokenHash  String   @unique
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(uuid())
+  userId      String
+  createdById String?
+  /// SHA-256 of the opaque one-time reset token. The raw token is never stored.
+  tokenHash   String    @unique
+  /// When true, completing the reset also disables TOTP 2FA on the target account.
+  clearTotp   Boolean   @default(false)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  user      User  @relation("PasswordResetTarget", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("PasswordResetCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  guildId     String
+  name        String
+  color       String?  @default("#99aab5")
+  position    Int      @default(0)
+  /// 64-bit permission bitfield (see @guildly/shared Permissions).
+  permissions BigInt
+  /// Automatically assigned to new members.
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  guild   Guild         @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  members GuildMember[]
+
+  @@unique([guildId, name])
+}
+
+model GuildMember {
+  id                 String   @id @default(uuid())
+  guildId            String
+  userId             String
+  nickname           String?
+  notificationsMuted Boolean  @default(false)
+  joinedAt           DateTime @default(now())
+
+  guild Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles Role[]
+
+  @@unique([guildId, userId])
+  @@index([userId])
+}
+
+model Category {
+  id       String @id @default(uuid())
+  guildId  String
+  name     String
+  position Int    @default(0)
+
+  guild           Guild                    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  channels        Channel[]
+  userPreferences UserCategoryPreference[]
+
+  @@index([guildId])
+}
+
+model UserCategoryPreference {
+  id         String   @id @default(uuid())
+  userId     String
+  categoryId String
+  hidden     Boolean  @default(false)
+  position   Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@index([userId])
+  @@index([categoryId])
+}
+
+enum ChannelType {
+  TEXT
+  CANVAS_WIDGET
+  VOICE_STAGE
+  ANNOUNCEMENT
+  CALENDAR
+  DM
+  GROUP_DM
+}
+
+model Channel {
+  id         String      @id @default(uuid())
+  guildId    String
+  categoryId String?
+  name       String
+  topic      String?
+  type       ChannelType @default(TEXT)
+  position      Int         @default(0)
+  isPrivate         Boolean     @default(false)
+  allowAiAgents     Boolean     @default(true)
+  botId             String?
+  botRequireMention Boolean     @default(true)
+  createdAt         DateTime    @default(now())
+
+  guild        Guild                @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  category     Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  bot          BotConfig?           @relation(fields: [botId], references: [id], onDelete: SetNull)
+  messages             Message[]
+  participants         ChannelParticipant[]
+  managers             ChannelManager[]
+  permissionOverwrites ChannelPermissionOverwrite[]
+  webhooks             Webhook[]
+  attachments       Attachment[]
+  canvas              ChannelCanvas?
+  messageEmbeddings   MessageEmbedding[]
+  canvasEmbedding     CanvasEmbedding?
+  notificationSettings ChannelNotificationSetting[]
+  userPreferences      UserChannelPreference[]
+  calendarEvents       CalendarEvent[]              @relation("CalendarChannelEvents")
+  linkedCalendarEvents CalendarEvent[]              @relation("CalendarLinkedChannel")
+
+  @@index([guildId])
+  @@index([categoryId])
+  @@index([botId])
+}
+
+enum NotificationLevel {
+  DEFAULT
+  ALL
+  MENTIONS
+  NONE
+}
+
+model ChannelNotificationSetting {
+  id         String            @id @default(uuid())
+  userId     String
+  channelId  String
+  level      NotificationLevel @default(DEFAULT)
+  mutedUntil DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@index([channelId])
+  @@index([userId])
+}
+
+model UserChannelPreference {
+  id        String   @id @default(uuid())
+  userId    String
+  channelId String
+  hidden    Boolean  @default(false)
+  position  Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@index([userId])
+  @@index([channelId])
+}
+
+model ChannelManager {
+  id        String   @id @default(uuid())
+  channelId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, userId])
+  @@index([userId])
+}
+
+model ChannelParticipant {
+  id        String    @id @default(uuid())
+  channelId String
+  userId    String
+  hidden    Boolean   @default(false)
+  clearedAt DateTime?
+  joinedAt  DateTime  @default(now())
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, userId])
+  @@index([userId])
+}
+
+enum PermissionOverwriteTargetType {
+  ROLE
+  MEMBER
+}
+
+model ChannelPermissionOverwrite {
+  id         String                        @id @default(uuid())
+  channelId  String
+  targetType PermissionOverwriteTargetType
+  targetId   String
+  allow      BigInt                        @default(0)
+  deny       BigInt                        @default(0)
+  createdAt  DateTime                      @default(now())
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, targetType, targetId])
+  @@index([channelId])
+  @@index([targetType, targetId])
+}
+
+model Message {
+  id               String   @id @default(uuid())
+  channelId        String
+  authorId         String
+  replyToId        String?
+  content          String   @db.Text
+  isPinned         Boolean  @default(false)
+  isEdited         Boolean  @default(false)
+  hiddenForUserIds String[] @default([])
+  /// Interactive widgets, rich embeds, bot payloads.
+  metadata         Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  channel   Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author    User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  replyTo   Message?          @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   Message[]         @relation("MessageReplies")
+  reactions MessageReaction[]
+  embedding MessageEmbedding?
+
+  @@index([channelId, createdAt(sort: Desc)])
+  @@index([channelId, isPinned])
+  @@index([authorId])
+  @@index([replyToId])
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+model Invite {
+  id        String    @id @default(uuid())
+  guildId   String
+  /// Signed invite code: <random>.<hmac>.
+  code      String    @unique
+  creatorId String
+  maxUses   Int?
+  uses      Int       @default(0)
+  expiresAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  guild   Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  creator User  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([guildId])
+}
+
+model BotConfig {
+  id              String   @id @default(uuid())
+  guildId         String
+  userId          String   @unique
+  name            String
+  avatarUrl       String?
+  /// "builtin" | "ollama" | "openai-compatible" | "anthropic" | "gemini"
+  provider        String   @default("builtin")
+  modelName       String   @default("guildly-smart-v1")
+  /// Local/LAN IP or cloud base URL (e.g. "http://192.168.1.50:11434").
+  apiEndpoint     String?
+  /// AES-256-GCM encrypted provider API key (never returned in plaintext).
+  apiKeyEncrypted String?
+  systemPrompt    String?  @db.Text
+  /// e.g. ["channel_history", "guild_overview", "fetch_web_page"]
+  enabledTools          Json?
+  memoryIndexingEnabled Boolean  @default(false)
+  /// Channel UUIDs indexed into this bot's semantic memory.
+  indexedChannelIds     Json?
+  isEnabled             Boolean  @default(true)
+  isDefault             Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  guild    Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channels Channel[]
+
+  @@index([guildId])
+}
+
+model Webhook {
+  id          String    @id @default(uuid())
+  guildId     String
+  channelId   String
+  createdById String
+  name        String
+  /// SHA-256 hash of the secret webhook token.
+  tokenHash   String    @unique
+  /// First 8 chars of token for UI display.
+  tokenPrefix String
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  guild     Guild   @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  channel   Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([guildId])
+  @@index([channelId])
+}
+
+model Attachment {
+  id         String   @id @default(uuid())
+  guildId    String
+  channelId  String
+  uploaderId String
+  filename   String
+  storageKey String   @unique
+  mimeType   String
+  sizeBytes  Int
+  sha256     String
+  createdAt  DateTime @default(now())
+
+  guild    Guild   @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  channel  Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  uploader User    @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+}
+
+model ChannelCanvas {
+  id        String   @id @default(uuid())
+  channelId String   @unique
+  state     Json
+  updatedAt DateTime @updatedAt
+
+  channel   Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  embedding CanvasEmbedding?
+}
+
+model MessageEmbedding {
+  id        String   @id @default(uuid())
+  messageId String   @unique
+  channelId String
+  embedding Float[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+}
+
+model CanvasEmbedding {
+  id          String   @id @default(uuid())
+  canvasId    String   @unique
+  channelId   String   @unique
+  contentText String   @db.Text
+  embedding   Float[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  canvas  ChannelCanvas @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  channel Channel       @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  guildId   String
+  actorId   String
+  action    String
+  target    String
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  actor User  @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, createdAt(sort: Desc)])
+}
+
+model GuildBan {
+  id          String   @id @default(uuid())
+  guildId     String
+  userId      String
+  reason      String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  guild     Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user      User  @relation("UserBans", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User  @relation("BansCreated", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([guildId])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SoundboardSound {
+  id          String   @id @default(uuid())
+  guildId     String
+  uploaderId  String
+  name        String
+  emoji       String   @default("🔊")
+  storageKey  String   @unique
+  mimeType    String
+  sizeBytes   Int
+  durationSec Float
+  createdAt   DateTime @default(now())
+
+  guild    Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  uploader User  @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([guildId])
+}
+
+model CustomEmoji {
+  id         String   @id @default(uuid())
+  guildId    String
+  uploaderId String
+  name       String
+  storageKey String   @unique
+  mimeType   String
+  sizeBytes  Int
+  isAnimated Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  guild    Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  uploader User  @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, name])
+  @@index([guildId])
+}
+
+model UserNotificationSound {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  storageKey  String   @unique
+  mimeType    String
+  sizeBytes   Int
+  durationSec Float
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserNotificationSoundPreference {
+  id        String   @id @default(uuid())
+  userId    String
+  event     String
+  selection String
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, event])
+  @@index([userId])
+}
+
+model UserEntrySound {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  name        String
+  storageKey  String   @unique
+  mimeType    String
+  sizeBytes   Int
+  durationSec Float
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Playlist {
+  id            String          @id @default(uuid())
+  name          String
+  description   String?
+  userId        String
+  guildId       String?
+  isGuildShared Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guild         Guild?          @relation(fields: [guildId], references: [id], onDelete: SetNull)
+  tracks        PlaylistTrack[]
+
+  @@index([userId])
+  @@index([guildId, isGuildShared])
+}
+
+model PlaylistTrack {
+  id           String   @id @default(uuid())
+  playlistId   String
+  trackId      String
+  title        String
+  artist       String
+  album        String?
+  filename     String?
+  durationSec  Int      @default(180)
+  sizeBytes    BigInt   @default(0)
+  mimeType     String   @default("audio/mpeg")
+  sourceType   String   @default("local")
+  sourceUrl    String?
+  thumbnailUrl String?
+  position     Int      @default(0)
+  addedAt      DateTime @default(now())
+
+  playlist     Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+
+  @@index([playlistId, position])
+}
+
+enum CalendarRecurrenceFreq {
+  NONE
+  DAILY
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum CalendarRsvpStatus {
+  GOING
+  MAYBE
+  DECLINED
+}
+
+model CalendarEvent {
+  id              String                 @id @default(uuid())
+  channelId       String
+  creatorId       String
+  title           String
+  description     String?                @db.Text
+  startAt         DateTime
+  endAt           DateTime
+  allDay          Boolean                @default(false)
+  /// Floating YYYY-MM-DD start date (used for all-day events).
+  startDate       String?
+  /// Floating YYYY-MM-DD inclusive end date (used for all-day events).
+  endDate         String?
+  /// Creator's IANA timezone (e.g. "America/New_York") for DST-accurate recurrence.
+  timezone        String                 @default("UTC")
+  color           String                 @default("#6366f1")
+  locationText    String?
+  linkedChannelId String?
+  maxAttendees    Int?
+  recurrenceFreq  CalendarRecurrenceFreq @default(NONE)
+  /// Optional inclusive YYYY-MM-DD end date for recurring series.
+  recurrenceUntil String?
+  /// Optional occurrence count cap for recurring series.
+  recurrenceCount Int?
+  /// Reminder offsets in minutes before event start (e.g. [15], [15, 60]).
+  reminderMinutes Int[]                  @default([15])
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  channel            Channel                    @relation("CalendarChannelEvents", fields: [channelId], references: [id], onDelete: Cascade)
+  creator            User                       @relation("CalendarEventCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  linkedChannel      Channel?                   @relation("CalendarLinkedChannel", fields: [linkedChannelId], references: [id], onDelete: SetNull)
+  exceptions         CalendarEventException[]
+  rsvps              CalendarEventRsvp[]
+  reminderDeliveries CalendarReminderDelivery[]
+
+  @@index([channelId, startAt])
+  @@index([channelId, recurrenceFreq])
+  @@index([creatorId])
+  @@index([linkedChannelId])
+}
+
+model CalendarEventException {
+  id                  String   @id @default(uuid())
+  eventId             String
+  /// YYYY-MM-DD identifying the original occurrence date in the event's timezone.
+  occurrenceDate      String
+  isCancelled         Boolean  @default(false)
+  title               String?
+  description         String?  @db.Text
+  hasDescriptionOverride Boolean @default(false)
+  startAt             DateTime?
+  endAt               DateTime?
+  allDay              Boolean?
+  startDate           String?
+  endDate             String?
+  color               String?
+  locationText        String?
+  hasLocationOverride Boolean  @default(false)
+  linkedChannelId     String?
+  hasLinkedChannelOverride Boolean @default(false)
+  maxAttendees        Int?
+  hasMaxAttendeesOverride Boolean @default(false)
+  reminderMinutes     Int[]    @default([])
+  hasReminderOverride Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, occurrenceDate])
+  @@index([eventId])
+}
+
+model CalendarEventRsvp {
+  id             String             @id @default(uuid())
+  eventId        String
+  /// YYYY-MM-DD identifying the occurrence in the event's timezone.
+  occurrenceDate String
+  userId         String
+  status         CalendarRsvpStatus
+  remindersMuted Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, occurrenceDate, userId])
+  @@index([eventId, occurrenceDate])
+  @@index([userId])
+}
+
+model CalendarReminderDelivery {
+  id             String   @id @default(uuid())
+  eventId        String
+  occurrenceDate String
+  minutesBefore  Int
+  sentAt         DateTime @default(now())
+
+  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, occurrenceDate, minutesBefore])
+  @@index([sentAt])
+}
+

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0f17" />
+  <title>Guildly — Offline</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #07090e;
+      color: #e6e9f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Ambient background glow */
+    .glow-sphere {
+      position: absolute;
+      width: 480px;
+      height: 480px;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, rgba(6, 182, 212, 0.05) 50%, transparent 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      max-width: 440px;
+      width: 100%;
+      background: #0d111a;
+      border: 1px solid #1f2738;
+      border-radius: 20px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Animated Radar Ring */
+    .radar-box {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 20px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .radar-pulse {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid #6366f1;
+      opacity: 0.6;
+      animation: pulse 2.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    .radar-core {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1e2436, #121624);
+      border: 1px solid #3b4661;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #818cf8;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(0.6);
+        opacity: 0.8;
+      }
+      70% {
+        transform: scale(1.3);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.3);
+        opacity: 0;
+      }
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    p {
+      font-size: 0.875rem;
+      color: #8b95a7;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      color: #fcd34d;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 11px 18px;
+      border-radius: 12px;
+      background: #4f46e5;
+      color: #ffffff;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.4);
+    }
+    .btn:hover {
+      background: #4338ca;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.55);
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .status-text {
+      font-size: 0.75rem;
+      color: #6e778c;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="glow-sphere"></div>
+
+  <div class="card">
+    <div class="radar-box">
+      <div class="radar-pulse"></div>
+      <div class="radar-core">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+          <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+          <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+          <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+          <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+          <line x1="12" y1="20" x2="12.01" y2="20"></line>
+        </svg>
+      </div>
+    </div>
+
+    <div class="badge">
+      <span>●</span> Sovereign Offline Shield
+    </div>
+
+    <h1>Lost Connection to Guildly</h1>
+    <p>
+      Your device is offline or the sovereign host is temporarily unreachable.
+      Guildly will automatically reconnect as soon as network signal is restored.
+    </p>
+
+    <button class="btn" id="retryBtn" onclick="retryConnection()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+      </svg>
+      Retry Connection Now
+    </button>
+
+    <div class="status-text" id="statusMessage">
+      Checking connection in background…
+    </div>
+  </div>
+
+  <script>
+    function retryConnection() {
+      const btn = document.getElementById('retryBtn');
+      const status = document.getElementById('statusMessage');
+      btn.disabled = true;
+      btn.style.opacity = '0.6';
+      status.textContent = 'Probing server reachability…';
+
+      fetch('/', { method: 'HEAD', cache: 'no-store' })
+        .then(() => {
+          status.textContent = 'Host restored! Reloading…';
+          window.location.reload();
+        })
+        .catch(() => {
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          status.textContent = 'Host still unreachable. Retrying automatically in 5s…';
+          setTimeout(retryConnection, 5000);
+        });
+    }
+
+    // Auto-reconnect when browser comes back online
+    window.addEventListener('online', () => {
+      document.getElementById('statusMessage').textContent = 'Network detected! Reconnecting…';
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>

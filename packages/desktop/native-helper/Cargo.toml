@@ -1,0 +1,19 @@
+[package]
+name = "guildly-input-helper"
+version = "1.0.0"
+edition = "2021"
+description = "Lightweight Win32 native helpers for Guildly Desktop (Push-to-Talk & WASAPI Per-App Audio Capture)"
+
+[[bin]]
+name = "guildly-input-helper"
+path = "src/main.rs"
+
+[[bin]]
+name = "guildly-audio-helper"
+path = "src/audio_capture.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

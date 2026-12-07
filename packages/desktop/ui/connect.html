@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Guildly Desktop — Connect to Server</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #060a10;
+      --panel: rgba(13, 18, 28, 0.88);
+      --panel-inner: rgba(8, 12, 20, 0.92);
+      --border: rgba(34, 211, 238, 0.22);
+      --border-subtle: #1f283a;
+      --text: #e6eef8;
+      --muted: #8b9bb4;
+      --cyan: #22d3ee;
+      --indigo: #6366f1;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --amber: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(6, 182, 212, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 82% 15%, rgba(99, 102, 241, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 50% 80%, rgba(16, 185, 129, 0.08) 0%, transparent 50%);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .shell {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Custom 32px Windows Titlebar */
+    .titlebar {
+      height: 32px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0 0 10px;
+      background: rgba(7, 11, 18, 0.94);
+      border-bottom: 1px solid var(--border);
+      -webkit-app-region: drag;
+    }
+
+    .titlebar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .emblem-mini {
+      width: 18px;
+      height: 18px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .version-pill {
+      font-size: 10px;
+      font-family: Consolas, monospace;
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      border-radius: 5px;
+      padding: 1px 6px;
+    }
+
+    .caption-controls {
+      display: flex;
+      align-items: stretch;
+      height: 100%;
+      gap: 0;
+      -webkit-app-region: no-drag;
+    }
+
+    .caption-btn {
+      width: 44px;
+      height: 100%;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: #9aa3b5;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .caption-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .caption-btn.close:hover {
+      background: #e11d48;
+      color: #fff;
+    }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 580px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 32px rgba(6, 182, 212, 0.08);
+      backdrop-filter: blur(18px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hero-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.2);
+    }
+
+    .hero h1 {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .hero p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .alert {
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .alert.visible {
+      display: block;
+    }
+
+    .alert.error {
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      color: #fda4af;
+    }
+
+    .alert.success {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .url-input {
+      flex: 1;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid #253147;
+      background: var(--panel-inner);
+      color: #fff;
+      font-size: 13px;
+      font-family: Consolas, monospace;
+      padding: 0 14px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .url-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
+    }
+
+    .btn-primary {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      background: linear-gradient(135deg, #4f46e5, #0891b2);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .pill-btn {
+      border-radius: 8px;
+      border: 1px solid #243046;
+      background: rgba(15, 22, 35, 0.9);
+      color: #b7c5da;
+      font-size: 11px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .pill-btn:hover {
+      border-color: rgba(34, 211, 238, 0.45);
+      color: #fff;
+      background: rgba(20, 32, 48, 0.95);
+    }
+
+    .section {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .recent-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-radius: 12px;
+      border: 1px solid #1e283b;
+      background: var(--panel-inner);
+      padding: 10px 12px;
+    }
+
+    .recent-info {
+      min-width: 0;
+    }
+
+    .recent-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .recent-url {
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .recent-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-sm {
+      border-radius: 8px;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      background: rgba(99, 102, 241, 0.18);
+      color: #c7d2fe;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+
+    .btn-sm:hover {
+      background: rgba(99, 102, 241, 0.3);
+      color: #fff;
+    }
+
+    .btn-icon {
+      border-radius: 8px;
+      border: 1px solid #243046;
+      background: #121826;
+      color: #8b9bb4;
+      font-size: 11px;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+
+    .btn-icon:hover {
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.4);
+    }
+
+    .prefs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .toggle-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-radius: 10px;
+      border: 1px solid #1e283b;
+      background: var(--panel-inner);
+      padding: 9px 12px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .toggle-card span {
+      color: #d4deee;
+      font-weight: 500;
+    }
+
+    .hotkey-summary {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .hotkey-chip {
+      border-radius: 6px;
+      border: 1px solid #232d42;
+      background: rgba(14, 20, 32, 0.9);
+      padding: 3px 8px;
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      color: #a5f3fc;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <svg class="emblem-mini" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="18" height="18" aria-hidden="true">
+          <defs>
+            <radialGradient id="tbBgGrad" cx="50%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#161c2e" />
+              <stop offset="60%" stop-color="#0a0d16" />
+              <stop offset="100%" stop-color="#05070b" />
+            </radialGradient>
+            <linearGradient id="tbShieldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#818cf8" />
+              <stop offset="50%" stop-color="#4f46e5" />
+              <stop offset="100%" stop-color="#06b6d4" />
+            </linearGradient>
+            <linearGradient id="tbEmblemGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+              <stop offset="0%" stop-color="#a5b4fc" />
+              <stop offset="50%" stop-color="#6366f1" />
+              <stop offset="100%" stop-color="#3b82f6" />
+            </linearGradient>
+            <linearGradient id="tbCyanAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#06b6d4" />
+            </linearGradient>
+            <filter id="tbGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="12" result="blur" />
+              <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            </filter>
+          </defs>
+          <rect width="512" height="512" rx="108" fill="url(#tbBgGrad)" />
+          <rect x="6" y="6" width="500" height="500" rx="102" fill="none" stroke="url(#tbShieldBorder)" stroke-width="4" stroke-opacity="0.4" />
+          <path d="M 256 70 L 400 135 L 400 270 C 400 365 256 440 256 440 C 256 440 112 365 112 270 L 112 135 Z" fill="#4f46e5" fill-opacity="0.08" stroke="url(#tbShieldBorder)" stroke-width="8" stroke-linejoin="round" />
+          <path d="M 335 175 C 315 155 285 142 256 142 C 195 142 150 190 150 256 C 150 322 195 370 256 370 C 312 370 350 335 358 285 L 256 285 L 256 242 L 398 242 C 400 248 402 258 402 268 C 402 355 340 412 256 412 C 170 412 108 346 108 256 C 108 166 170 100 256 100 C 298 100 338 116 368 145 Z" fill="url(#tbEmblemGrad)" filter="url(#tbGlow)" />
+          <polygon points="256,200 274,235 315,242 284,268 293,310 256,288 219,310 228,268 197,242 238,235" fill="url(#tbCyanAccent)" />
+        </svg>
+        <span>Guildly Desktop</span>
+        <span class="version-pill" id="app-version">v1.0.0</span>
+      </div>
+      <div class="caption-controls">
+        <button type="button" class="caption-btn" id="btn-min" title="Minimize">─</button>
+        <button type="button" class="caption-btn" id="btn-max" title="Maximize">□</button>
+        <button type="button" class="caption-btn close" id="btn-close" title="Close">✕</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="card">
+        <div class="hero">
+          <div class="hero-badge">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="48" height="48" aria-hidden="true">
+              <defs>
+                <radialGradient id="heroBgGrad" cx="50%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#161c2e" />
+                  <stop offset="60%" stop-color="#0a0d16" />
+                  <stop offset="100%" stop-color="#05070b" />
+                </radialGradient>
+                <linearGradient id="heroShieldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#818cf8" />
+                  <stop offset="50%" stop-color="#4f46e5" />
+                  <stop offset="100%" stop-color="#06b6d4" />
+                </linearGradient>
+                <linearGradient id="heroEmblemGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+                  <stop offset="0%" stop-color="#a5b4fc" />
+                  <stop offset="50%" stop-color="#6366f1" />
+                  <stop offset="100%" stop-color="#3b82f6" />
+                </linearGradient>
+                <linearGradient id="heroCyanAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="100%" stop-color="#06b6d4" />
+                </linearGradient>
+                <filter id="heroGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="12" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+              <rect width="512" height="512" rx="108" fill="url(#heroBgGrad)" />
+              <rect x="6" y="6" width="500" height="500" rx="102" fill="none" stroke="url(#heroShieldBorder)" stroke-width="4" stroke-opacity="0.4" />
+              <path d="M 256 70 L 400 135 L 400 270 C 400 365 256 440 256 440 C 256 440 112 365 112 270 L 112 135 Z" fill="#4f46e5" fill-opacity="0.08" stroke="url(#heroShieldBorder)" stroke-width="8" stroke-linejoin="round" />
+              <path d="M 335 175 C 315 155 285 142 256 142 C 195 142 150 190 150 256 C 150 322 195 370 256 370 C 312 370 350 335 358 285 L 256 285 L 256 242 L 398 242 C 400 248 402 258 402 268 C 402 355 340 412 256 412 C 170 412 108 346 108 256 C 108 166 170 100 256 100 C 298 100 338 116 368 145 Z" fill="url(#heroEmblemGrad)" filter="url(#heroGlow)" />
+              <polygon points="256,200 274,235 315,242 284,268 293,310 256,288 219,310 228,268 197,242 238,235" fill="url(#heroCyanAccent)" />
+            </svg>
+          </div>
+          <div>
+            <h1>Connect to a Guildly Server</h1>
+            <p>Enter your community&rsquo;s self-hosted URL or Cloudflare Tunnel domain.</p>
+          </div>
+        </div>
+
+        <div id="status-banner" class="alert"></div>
+
+        <form id="connect-form">
+          <label class="field-label" for="server-url">Guildly Server URL</label>
+          <div class="input-row">
+            <input
+              id="server-url"
+              class="url-input"
+              type="text"
+              placeholder="https://my-guild.trycloudflare.com or http://localhost:3000"
+              autocomplete="url"
+              spellcheck="false"
+              required
+            />
+            <button id="btn-connect" type="submit" class="btn-primary">Connect</button>
+          </div>
+          <div class="quick-pills">
+            <button type="button" class="pill-btn" data-url="http://localhost:3000">
+              ⚡ Localhost (localhost:3000)
+            </button>
+            <button type="button" class="pill-btn" id="btn-probe">
+              🔍 Test Server Reachability
+            </button>
+          </div>
+        </form>
+
+        <div id="recent-section" class="section" style="display: none;">
+          <span class="field-label" style="margin-bottom: 0;">Recent Servers</span>
+          <div id="recent-list" class="recent-list"></div>
+        </div>
+
+        <div class="section">
+          <span class="field-label" style="margin-bottom: 0;">Desktop &amp; Voice Preferences</span>
+          <div class="prefs-grid">
+            <label class="toggle-card">
+              <span>Minimize to Tray on Close</span>
+              <input type="checkbox" id="pref-close-to-tray" />
+            </label>
+            <label class="toggle-card">
+              <span>Push-to-Talk Mode</span>
+              <input type="checkbox" id="pref-ptt-mode" />
+            </label>
+          </div>
+          <div class="hotkey-summary" id="hotkey-summary"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const desktop = window.guildlyDesktop;
+      if (!desktop) return;
+
+      const versionEl = document.getElementById('app-version');
+      const bannerEl = document.getElementById('status-banner');
+      const formEl = document.getElementById('connect-form');
+      const urlInput = document.getElementById('server-url');
+      const connectBtn = document.getElementById('btn-connect');
+      const probeBtn = document.getElementById('btn-probe');
+      const recentSection = document.getElementById('recent-section');
+      const recentList = document.getElementById('recent-list');
+      const closeToTrayChk = document.getElementById('pref-close-to-tray');
+      const pttModeChk = document.getElementById('pref-ptt-mode');
+      const hotkeySummary = document.getElementById('hotkey-summary');
+      const maxBtn = document.getElementById('btn-max');
+
+      versionEl.textContent = 'v' + (desktop.appVersion || '1.0.0');
+
+      document.getElementById('btn-min').addEventListener('click', () => desktop.minimize());
+      maxBtn.addEventListener('click', () => desktop.maximizeOrRestore());
+      document.getElementById('btn-close').addEventListener('click', () => desktop.close());
+
+      desktop.isMaximized().then((m) => {
+        maxBtn.textContent = m ? '❐' : '□';
+      });
+      desktop.onMaximizedChange((m) => {
+        maxBtn.textContent = m ? '❐' : '□';
+      });
+
+      function showBanner(type, text) {
+        bannerEl.className = 'alert visible ' + type;
+        bannerEl.textContent = text;
+      }
+
+      function clearBanner() {
+        bannerEl.className = 'alert';
+        bannerEl.textContent = '';
+      }
+
+      function formatKey(accel) {
+        return String(accel || '')
+          .replace(/CommandOrControl/g, 'Ctrl')
+          .replace(/Control/g, 'Ctrl');
+      }
+
+      function renderPrefs(prefs) {
+        if (!urlInput.value && prefs.activeServerUrl) {
+          urlInput.value = prefs.activeServerUrl;
+        }
+        closeToTrayChk.checked = Boolean(prefs.closeToTray);
+        pttModeChk.checked = prefs.shortcuts?.inputMode === 'push-to-talk';
+
+        const s = prefs.shortcuts || {};
+        hotkeySummary.innerHTML = '';
+        const items = [
+          ['Mute', formatKey(s.toggleMute)],
+          ['Deafen', formatKey(s.toggleDeafen)],
+          ['Push-to-Talk', formatKey(s.pushToTalk)],
+        ];
+        for (const [label, key] of items) {
+          const span = document.createElement('span');
+          span.className = 'hotkey-chip';
+          span.textContent = label + ': ' + key;
+          hotkeySummary.appendChild(span);
+        }
+
+        const servers = prefs.recentServers || [];
+        if (servers.length === 0) {
+          recentSection.style.display = 'none';
+          recentList.innerHTML = '';
+          return;
+        }
+
+        recentSection.style.display = 'flex';
+        recentList.innerHTML = '';
+        for (const srv of servers) {
+          const row = document.createElement('div');
+          row.className = 'recent-item';
+
+          const info = document.createElement('div');
+          info.className = 'recent-info';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'recent-name';
+          nameEl.textContent = srv.name || srv.url;
+          const urlEl = document.createElement('div');
+          urlEl.className = 'recent-url';
+          urlEl.textContent = srv.url;
+          info.appendChild(nameEl);
+          info.appendChild(urlEl);
+
+          const actions = document.createElement('div');
+          actions.className = 'recent-actions';
+
+          const connBtn = document.createElement('button');
+          connBtn.type = 'button';
+          connBtn.className = 'btn-sm';
+          connBtn.textContent = 'Connect';
+          connBtn.onclick = () => attemptConnect(srv.url, srv.name);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-icon';
+          delBtn.title = 'Remove server';
+          delBtn.textContent = '✕';
+          delBtn.onclick = async () => {
+            const updated = await desktop.removeRecentServer(srv.url);
+            renderPrefs(updated);
+          };
+
+          actions.appendChild(connBtn);
+          actions.appendChild(delBtn);
+          row.appendChild(info);
+          row.appendChild(actions);
+          recentList.appendChild(row);
+        }
+      }
+
+      async function attemptConnect(rawUrl, serverName) {
+        const target = (rawUrl || '').trim();
+        if (!target) return;
+        clearBanner();
+        connectBtn.disabled = true;
+        connectBtn.textContent = 'Connecting…';
+        try {
+          const res = await desktop.connectToServer(target, serverName);
+          if (!res.ok) {
+            showBanner('error', res.error || 'Failed to connect to Guildly server.');
+          }
+        } catch (err) {
+          showBanner('error', err && err.message ? err.message : 'Unable to connect.');
+        } finally {
+          connectBtn.disabled = false;
+          connectBtn.textContent = 'Connect';
+        }
+      }
+
+      formEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        void attemptConnect(urlInput.value);
+      });
+
+      document.querySelectorAll('[data-url]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-url');
+          if (target) {
+            urlInput.value = target;
+            void attemptConnect(target);
+          }
+        });
+      });
+
+      probeBtn.addEventListener('click', async () => {
+        const target = urlInput.value.trim();
+        if (!target) {
+          showBanner('error', 'Enter a server URL first to test reachability.');
+          return;
+        }
+        clearBanner();
+        probeBtn.disabled = true;
+        try {
+          const res = await desktop.probeServer(target);
+          if (res.ok) {
+            urlInput.value = res.url;
+            showBanner(
+              'success',
+              'Connected to "' + (res.guildName || 'Guildly') + '" (' + res.url + ')' +
+                (res.needsSetup ? ' — Ready for initial owner setup.' : '.'),
+            );
+          } else {
+            showBanner('error', res.error || 'Server did not respond.');
+          }
+        } finally {
+          probeBtn.disabled = false;
+        }
+      });
+
+      closeToTrayChk.addEventListener('change', () => {
+        void desktop.updatePreferences({ closeToTray: closeToTrayChk.checked });
+      });
+
+      pttModeChk.addEventListener('change', async () => {
+        const mode = pttModeChk.checked ? 'push-to-talk' : 'voice-activity';
+        const res = await desktop.setShortcuts({ inputMode: mode });
+        renderPrefs(res.preferences);
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const errParam = params.get('error');
+      const failedUrl = params.get('failedUrl');
+      if (failedUrl) {
+        urlInput.value = failedUrl;
+      }
+      if (errParam) {
+        showBanner('error', errParam);
+      }
+
+      void desktop.getPreferences().then(renderPrefs);
+    })();
+  </script>
+</body>
+</html>

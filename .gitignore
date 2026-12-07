@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+dist-launcher/
+dist-desktop/
+packages/launcher/target/
+packages/desktop/dist/
+packages/desktop/build/
+packages/desktop/native-helper/target/
+packages/client/public/mediapipe/wasm/
+.cache/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local data (embedded dev Postgres, uploads)
+.data/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Patch notes & personal homelab compose (local only)
+PATCH_NOTES.txt
+docker-compose.homelab.yml

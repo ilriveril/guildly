@@ -1,0 +1,41 @@
+{
+  "name": "guildly",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Guildly — a secure, fast, self-hosted community platform with first-class AI bots and web integrations.",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client",
+    "packages/desktop"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:db": "node scripts/dev-db.mjs",
+    "dev:server": "npm run dev -w @guildly/server",
+    "dev:client": "npm run dev -w @guildly/client",
+    "db:generate": "npm run db:generate -w @guildly/server",
+    "db:migrate": "npm run db:migrate -w @guildly/server",
+    "db:deploy": "npm run db:deploy -w @guildly/server",
+    "db:seed": "npm run db:seed -w @guildly/server",
+    "typecheck": "npm run typecheck -w @guildly/shared && npm run typecheck -w @guildly/server && npm run typecheck -w @guildly/client && npm run typecheck -w @guildly/desktop",
+    "lint": "npm run lint -w @guildly/client",
+    "test": "npm run test -w @guildly/server",
+    "build": "npm run build -w @guildly/server && npm run build -w @guildly/client",
+    "build:launcher": "node scripts/build-launcher.mjs",
+    "desktop:icons": "node scripts/generate-desktop-icons.mjs",
+    "desktop:dev": "npm run desktop:icons && npm run dev -w @guildly/desktop",
+    "desktop:pack": "npm run desktop:icons && npm run pack:win -w @guildly/desktop",
+    "desktop:build": "npm run desktop:icons && npm run dist:win -w @guildly/desktop",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "reset-password": "node scripts/reset-password.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^17.5.0-beta.15"
+  }
+}

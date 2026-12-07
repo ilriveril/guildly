@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="guildBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050b16" />
+      <stop offset="45%" stop-color="#091930" />
+      <stop offset="80%" stop-color="#0f1738" />
+      <stop offset="100%" stop-color="#060c18" />
+    </linearGradient>
+
+    <radialGradient id="crestCyan" cx="50%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.32" />
+      <stop offset="55%" stop-color="#06b6d4" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#081426" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="crestViolet" cx="82%" cy="22%" r="55%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.28" />
+      <stop offset="55%" stop-color="#6366f1" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#081426" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="arcGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0" />
+      <stop offset="28%" stop-color="#22d3ee" stop-opacity="0.7" />
+      <stop offset="50%" stop-color="#a855f7" stop-opacity="0.85" />
+      <stop offset="72%" stop-color="#38bdf8" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="shieldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.75" />
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0.75" />
+    </linearGradient>
+
+    <pattern id="guildGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#22d3ee" stroke-width="0.7" stroke-opacity="0.1" />
+    </pattern>
+  </defs>
+
+  <rect width="600" height="240" fill="url(#guildBg)" />
+  <rect width="600" height="240" fill="url(#crestCyan)" />
+  <rect width="600" height="240" fill="url(#crestViolet)" />
+  <rect width="600" height="240" fill="url(#guildGrid)" />
+
+  <!-- Horizon Signal Arcs -->
+  <path d="M -20 192 Q 300 112 620 192" fill="none" stroke="url(#arcGlow)" stroke-width="1.8" />
+  <path d="M -20 206 Q 300 132 620 206" fill="none" stroke="#22d3ee" stroke-width="1" stroke-opacity="0.32" />
+  <path d="M -20 176 Q 300 94 620 176" fill="none" stroke="#818cf8" stroke-width="0.9" stroke-opacity="0.28" />
+
+  <!-- Subtle Geometric Sovereign Crest -->
+  <g transform="translate(300 124)">
+    <circle r="68" fill="none" stroke="#22d3ee" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="4 6" />
+    <circle r="50" fill="#071323" fill-opacity="0.45" stroke="url(#shieldStroke)" stroke-width="1.4" />
+    <polygon points="0,-40 34,-20 34,16 0,38 -34,16 -34,-20" fill="#09172a" fill-opacity="0.65" stroke="url(#shieldStroke)" stroke-width="1.5" />
+    <polygon points="0,-24 20,-12 20,10 0,22 -20,10 -20,-12" fill="none" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1" />
+    <line x1="0" y1="-40" x2="0" y2="38" stroke="#22d3ee" stroke-opacity="0.25" stroke-width="1" />
+    <line x1="-34" y1="-20" x2="34" y2="16" stroke="#a855f7" stroke-opacity="0.2" stroke-width="1" />
+    <line x1="34" y1="-20" x2="-34" y2="16" stroke="#a855f7" stroke-opacity="0.2" stroke-width="1" />
+    <circle r="4" fill="#22d3ee" fill-opacity="0.9" />
+  </g>
+
+  <!-- Constellation Accent Nodes -->
+  <g fill="#38bdf8" fill-opacity="0.65">
+    <circle cx="96" cy="64" r="1.6" />
+    <circle cx="148" cy="96" r="1.2" fill="#a855f7" />
+    <circle cx="456" cy="72" r="1.8" />
+    <circle cx="512" cy="112" r="1.4" fill="#c084fc" />
+    <circle cx="195" cy="52" r="1.1" fill="#e0f2fe" />
+    <circle cx="410" cy="48" r="1.2" fill="#e0f2fe" />
+  </g>
+
+  <!-- Soft Top & Bottom Edge Vignettes -->
+  <rect width="600" height="36" fill="#040913" opacity="0.45" />
+  <rect y="200" width="600" height="40" fill="#040913" opacity="0.6" />
+</svg>

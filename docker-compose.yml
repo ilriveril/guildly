@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: guildly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-guildly_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-guildly_db}
+    volumes:
+      - guildly_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-guildly_user} -d ${POSTGRES_DB:-guildly_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  guildly:
+    image: ghcr.io/ilriveril/guildly:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: guildly
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - guildly_uploads:/app/.data/uploads
+      - guildly_backups:/app/.data/backups
+      - guildly_music:/music
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-guildly_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-guildly_db}?schema=public
+      - GUILDLY_SECRET=${GUILDLY_SECRET:?Set GUILDLY_SECRET (min 32 chars) in .env}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000,localhost:3000}
+      - PUBLIC_URL=${PUBLIC_URL:-http://localhost:3000}
+      - TZ=${TZ:-UTC}
+      - MUSIC_DIR=/music
+      - MAX_ATTACHMENT_MB=${MAX_ATTACHMENT_MB:-25}
+      - MAX_ATTACHMENTS_PER_MESSAGE=${MAX_ATTACHMENTS_PER_MESSAGE:-8}
+      - MAX_AVATAR_MB=${MAX_AVATAR_MB:-8}
+      - MAX_BANNER_MB=${MAX_BANNER_MB:-15}
+      - MAX_SOUNDBOARD_KB=${MAX_SOUNDBOARD_KB:-2048}
+      - MAX_SOUNDBOARD_DURATION_SEC=${MAX_SOUNDBOARD_DURATION_SEC:-10}
+      - MAX_MESSAGE_LENGTH=${MAX_MESSAGE_LENGTH:-4000}
+      - MAX_BACKUP_UPLOAD_MB=${MAX_BACKUP_UPLOAD_MB:-250}
+      - MAX_SCREEN_SHARE_RESOLUTION=${MAX_SCREEN_SHARE_RESOLUTION:-source}
+      - MAX_SCREEN_SHARE_FPS=${MAX_SCREEN_SHARE_FPS:-60}
+      - MAX_CAMERA_RESOLUTION=${MAX_CAMERA_RESOLUTION:-1080p}
+      - MAX_CAMERA_FPS=${MAX_CAMERA_FPS:-60}
+
+volumes:
+  guildly_pgdata:
+  guildly_uploads:
+  guildly_backups:
+  guildly_music:

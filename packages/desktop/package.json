@@ -1,0 +1,82 @@
+{
+  "name": "@guildly/desktop",
+  "version": "1.0.4",
+  "private": true,
+  "description": "Guildly Desktop Client for Windows",
+  "author": "Guildly",
+  "main": "dist/main.js",
+  "scripts": {
+    "build:ts": "tsup src/main.ts src/preload.ts --format cjs --outDir dist --external electron --clean",
+    "build:helper": "node scripts/build-helper.mjs",
+    "build": "npm run build:ts && npm run build:helper",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "npm run build && electron .",
+    "pack:win": "npm run build && electron-builder --win --dir",
+    "dist:win": "npm run build && electron-builder --win nsis"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "electron": "35.7.5",
+    "electron-builder": "^25.1.8",
+    "tsup": "^8.3.0",
+    "typescript": "^5.7.0"
+  },
+  "build": {
+    "appId": "com.guildly.desktop",
+    "productName": "Guildly",
+    "copyright": "Copyright © 2026 Guildly",
+    "asar": true,
+    "npmRebuild": false,
+    "nodeGypRebuild": false,
+    "electronVersion": "35.7.5",
+    "electronDist": "../../node_modules/electron/dist",
+    "afterPack": "scripts/after-pack.cjs",
+    "directories": {
+      "buildResources": "build",
+      "output": "../../dist-desktop"
+    },
+    "files": [
+      "dist/**/*",
+      "ui/**/*",
+      "!native-helper/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "build",
+        "to": "assets",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Guildly-Setup-${version}.${ext}",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Guildly",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "include": "scripts/installer.nsh",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

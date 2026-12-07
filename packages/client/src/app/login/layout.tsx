@@ -1,0 +1,15 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+
+export const metadata: Metadata = {
+  title: 'Sign In',
+  description: 'Sign in to your sovereign self-hosted Guildly instance.',
+  openGraph: {
+    title: 'Sign In — Guildly',
+    description: 'Sign in to your sovereign self-hosted Guildly instance.',
+  },
+};
+
+export default function LoginLayout({ children }: { children: ReactNode }) {
+  return children;
+}

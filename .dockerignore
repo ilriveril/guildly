@@ -1,0 +1,14 @@
+node_modules
+.next
+dist
+.data
+.git
+.env
+.env*.local
+npm-debug.log*
+*.log
+PATCH_NOTES.txt
+docker-compose.homelab.yml
+packages/launcher
+dist-launcher
+.cache

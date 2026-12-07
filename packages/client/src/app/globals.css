@@ -1,0 +1,963 @@
+@import "tailwindcss" source("..");
+
+:root {
+  color-scheme: dark;
+  --background: #070b12;
+  --surface-1: #0b111b;
+  --surface-2: #0f1826;
+  --surface-3: #162235;
+  --border: #1b2d44;
+  --foreground: #e6eef8;
+  --muted: #8fa5c2;
+  --accent: #06b6d4;
+  --accent-hover: #22d3ee;
+  --accent-glow: #22d3ee;
+  --font-family-sans: var(--font-geist-sans), Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --chat-font-size: 14px;
+  --sidebar-font-size: 14px;
+  --workspace-font-size: 14px;
+  --modal-font-size: 14px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-family-sans), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 211, 238, 0.25) transparent;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  user-select: none;
+}
+
+.selectable {
+  user-select: text;
+}
+
+/* ==========================================================================
+   MODAL, COMMAND PALETTE & POPUP TYPOGRAPHY SCALING
+   ========================================================================== */
+.modal-panel {
+  --modal-base: var(--modal-font-size, 14px);
+  font-size: var(--modal-base);
+}
+
+.modal-panel .text-xs {
+  font-size: var(--modal-base) !important;
+  line-height: calc(var(--modal-base) * 1.35) !important;
+}
+
+.modal-panel .text-\[11px\] {
+  font-size: calc(var(--modal-base) * 0.88) !important;
+  line-height: calc(var(--modal-base) * 1.25) !important;
+}
+
+.modal-panel .text-\[10px\] {
+  font-size: calc(var(--modal-base) * 0.82) !important;
+  line-height: calc(var(--modal-base) * 1.2) !important;
+}
+
+.modal-panel .text-\[9px\] {
+  font-size: calc(var(--modal-base) * 0.75) !important;
+  line-height: calc(var(--modal-base) * 1.15) !important;
+}
+
+.modal-panel .text-sm {
+  font-size: calc(var(--modal-base) * 1.12) !important;
+  line-height: calc(var(--modal-base) * 1.4) !important;
+}
+
+.modal-panel .text-base {
+  font-size: calc(var(--modal-base) * 1.25) !important;
+  line-height: calc(var(--modal-base) * 1.4) !important;
+}
+
+.modal-panel .max-w-lg {
+  max-width: clamp(32rem, calc(var(--modal-base) * 40), 92vw) !important;
+}
+
+.modal-panel .max-w-2xl {
+  max-width: clamp(42rem, calc(var(--modal-base) * 52), 94vw) !important;
+}
+
+.modal-panel .max-w-3xl {
+  max-width: clamp(48rem, calc(var(--modal-base) * 60), 95vw) !important;
+}
+
+.modal-panel .max-w-4xl {
+  max-width: clamp(56rem, calc(var(--modal-base) * 68), 96vw) !important;
+}
+
+.modal-panel .h-\[560px\] {
+  height: clamp(560px, calc(var(--modal-base) * 44), 90vh) !important;
+}
+
+.modal-panel .h-\[620px\] {
+  height: clamp(620px, calc(var(--modal-base) * 48), 92vh) !important;
+}
+
+.modal-panel .h-\[640px\] {
+  height: clamp(640px, calc(var(--modal-base) * 48), 92vh) !important;
+}
+
+@media (max-width: 767px) {
+  .modal-panel .max-w-lg,
+  .modal-panel .max-w-2xl,
+  .modal-panel .max-w-3xl,
+  .modal-panel .max-w-4xl {
+    max-width: 96vw !important;
+  }
+
+  .modal-panel .h-\[560px\],
+  .modal-panel .h-\[620px\],
+  .modal-panel .h-\[640px\] {
+    height: min(90dvh, 640px) !important;
+    max-height: 90dvh !important;
+  }
+}
+
+/* ==========================================================================
+   SIDEBAR & PANEL TYPOGRAPHY SCALING (CHANNELS & MEMBERS)
+   ========================================================================== */
+.sidebar-panel {
+  --sidebar-base: var(--sidebar-font-size, 14px);
+  font-size: var(--sidebar-base);
+}
+
+aside.sidebar-panel {
+  width: clamp(256px, calc(var(--sidebar-base) * 19.5), 370px) !important;
+}
+
+@media (max-width: 767px) {
+  aside.sidebar-panel {
+    width: min(85vw, 320px) !important;
+  }
+}
+
+.sidebar-panel .text-xs {
+  font-size: var(--sidebar-base) !important;
+  line-height: calc(var(--sidebar-base) * 1.35) !important;
+}
+
+.sidebar-panel .text-\[11px\] {
+  font-size: calc(var(--sidebar-base) * 0.88) !important;
+  line-height: calc(var(--sidebar-base) * 1.25) !important;
+}
+
+.sidebar-panel .text-\[10px\] {
+  font-size: calc(var(--sidebar-base) * 0.82) !important;
+  line-height: calc(var(--sidebar-base) * 1.2) !important;
+}
+
+.sidebar-panel .text-\[9px\] {
+  font-size: calc(var(--sidebar-base) * 0.75) !important;
+  line-height: calc(var(--sidebar-base) * 1.15) !important;
+}
+
+.sidebar-panel .text-sm {
+  font-size: calc(var(--sidebar-base) * 1.12) !important;
+  line-height: calc(var(--sidebar-base) * 1.4) !important;
+}
+
+.sidebar-panel .text-base {
+  font-size: calc(var(--sidebar-base) * 1.25) !important;
+  line-height: calc(var(--sidebar-base) * 1.4) !important;
+}
+
+/* ==========================================================================
+   WORKSPACE, CHANNEL HEADER, KANBAN & STAGE TYPOGRAPHY SCALING
+   ========================================================================== */
+.workspace-panel {
+  --workspace-base: var(--workspace-font-size, 14px);
+  font-size: var(--workspace-base);
+}
+
+.workspace-panel .text-xs {
+  font-size: var(--workspace-base) !important;
+  line-height: calc(var(--workspace-base) * 1.35) !important;
+}
+
+.workspace-panel .text-\[11px\] {
+  font-size: calc(var(--workspace-base) * 0.88) !important;
+  line-height: calc(var(--workspace-base) * 1.25) !important;
+}
+
+.workspace-panel .text-\[10px\] {
+  font-size: calc(var(--workspace-base) * 0.82) !important;
+  line-height: calc(var(--workspace-base) * 1.2) !important;
+}
+
+.workspace-panel .text-\[9px\] {
+  font-size: calc(var(--workspace-base) * 0.75) !important;
+  line-height: calc(var(--workspace-base) * 1.15) !important;
+}
+
+.workspace-panel .text-sm {
+  font-size: calc(var(--workspace-base) * 1.12) !important;
+  line-height: calc(var(--workspace-base) * 1.4) !important;
+}
+
+.workspace-panel .text-base {
+  font-size: calc(var(--workspace-base) * 1.25) !important;
+  line-height: calc(var(--workspace-base) * 1.4) !important;
+}
+
+/* ==========================================================================
+   CHAT STREAM, MESSAGE METADATA, WIDGETS & COMPOSER TYPOGRAPHY SCALING
+   ========================================================================== */
+.chat-panel {
+  --chat-base: var(--chat-font-size, 14px);
+  font-size: var(--chat-base);
+}
+
+.chat-panel .text-xs {
+  font-size: calc(var(--chat-base) * 0.92) !important;
+  line-height: calc(var(--chat-base) * 1.35) !important;
+}
+
+.chat-panel .text-\[11px\] {
+  font-size: calc(var(--chat-base) * 0.85) !important;
+  line-height: calc(var(--chat-base) * 1.25) !important;
+}
+
+.chat-panel .text-\[10px\] {
+  font-size: calc(var(--chat-base) * 0.78) !important;
+  line-height: calc(var(--chat-base) * 1.2) !important;
+}
+
+.chat-panel .text-\[9px\] {
+  font-size: calc(var(--chat-base) * 0.72) !important;
+  line-height: calc(var(--chat-base) * 1.15) !important;
+}
+
+.chat-panel .text-sm {
+  font-size: calc(var(--chat-base) * 1.05) !important;
+  line-height: calc(var(--chat-base) * 1.4) !important;
+}
+
+.chat-panel .text-base {
+  font-size: calc(var(--chat-base) * 1.18) !important;
+  line-height: calc(var(--chat-base) * 1.4) !important;
+}
+
+/* ==========================================================================
+   ANTIGRAVITY THEME BACKDROPS & AMBIENT ATMOSPHERES
+   ========================================================================== */
+
+/* 1. Default / Cyberpunk HUD Backdrop */
+.cosmic-backdrop {
+  background-color: #060a10;
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(6, 182, 212, 0.12) 0%, transparent 45%),
+    radial-gradient(circle at 80% 15%, rgba(139, 92, 246, 0.1) 0%, transparent 40%),
+    radial-gradient(circle at 50% 60%, rgba(16, 185, 129, 0.07) 0%, transparent 50%),
+    radial-gradient(circle at 85% 80%, rgba(236, 72, 153, 0.08) 0%, transparent 45%),
+    radial-gradient(1px 1px at 12% 24%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 38% 68%, rgba(34, 211, 238, 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 64% 18%, rgba(255, 255, 255, 0.3), transparent),
+    radial-gradient(1px 1px at 79% 52%, rgba(168, 85, 247, 0.4), transparent),
+    radial-gradient(1px 1px at 25% 84%, rgba(255, 255, 255, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 91% 33%, rgba(52, 211, 153, 0.35), transparent);
+  position: relative;
+}
+
+/* 2. Sunset Beach Theme Backdrop (Warm Golden Sand & Crystal Lagoon) */
+[data-theme="beach"] .cosmic-backdrop {
+  background-color: #03141f;
+  background-image:
+    radial-gradient(circle at 18% 15%, rgba(14, 165, 233, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 82% 12%, rgba(251, 146, 60, 0.2) 0%, transparent 42%),
+    radial-gradient(circle at 50% 80%, rgba(20, 184, 166, 0.18) 0%, transparent 55%),
+    radial-gradient(circle at 85% 75%, rgba(244, 63, 94, 0.12) 0%, transparent 45%),
+    radial-gradient(1.5px 1.5px at 15% 25%, rgba(254, 240, 138, 0.45), transparent),
+    radial-gradient(1px 1px at 45% 65%, rgba(56, 189, 248, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 72% 28%, rgba(251, 146, 60, 0.38), transparent),
+    radial-gradient(1px 1px at 88% 58%, rgba(45, 212, 191, 0.4), transparent),
+    radial-gradient(2px 2px at 30% 85%, rgba(254, 240, 138, 0.3), transparent);
+}
+
+[data-theme="beach"] .cosmic-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 45% at 50% -5%, rgba(251, 146, 60, 0.14), transparent 70%),
+    radial-gradient(ellipse 80% 55% at 50% 105%, rgba(14, 165, 233, 0.18), transparent 70%),
+    linear-gradient(180deg, rgba(6, 24, 38, 0.15) 0%, rgba(3, 20, 31, 0.5) 100%);
+  z-index: 0;
+}
+
+[data-theme="beach"] .cosmic-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      115deg,
+      transparent,
+      transparent 80px,
+      rgba(45, 212, 191, 0.025) 80px,
+      rgba(14, 165, 233, 0.04) 160px,
+      transparent 240px
+    );
+  animation: beach-wave-drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+  z-index: 0;
+}
+
+@keyframes beach-wave-drift {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(-8px) scale(1.02);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(6px) scale(0.99);
+    opacity: 0.65;
+  }
+}
+
+/* 3. Emerald Canopy Backdrop */
+[data-theme="emerald"] .cosmic-backdrop {
+  background-color: #03140c;
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(16, 185, 129, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 80% 25%, rgba(52, 211, 153, 0.16) 0%, transparent 40%),
+    radial-gradient(circle at 50% 70%, rgba(6, 95, 70, 0.25) 0%, transparent 50%),
+    radial-gradient(1.5px 1.5px at 25% 30%, rgba(163, 230, 53, 0.45), transparent),
+    radial-gradient(1px 1px at 60% 65%, rgba(110, 231, 183, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 85% 40%, rgba(163, 230, 53, 0.35), transparent);
+}
+
+[data-theme="emerald"] .cosmic-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(52, 211, 153, 0.12), transparent 70%),
+    linear-gradient(180deg, rgba(3, 20, 12, 0.1) 0%, rgba(2, 16, 10, 0.5) 100%);
+  z-index: 0;
+}
+
+/* 4. Synthwave Outrun Backdrop */
+[data-theme="synthwave"] .cosmic-backdrop {
+  background-color: #0e051b;
+  background-image:
+    radial-gradient(circle at 50% 15%, rgba(236, 72, 153, 0.24) 0%, transparent 50%),
+    radial-gradient(circle at 20% 60%, rgba(139, 92, 246, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(249, 115, 22, 0.16) 0%, transparent 45%),
+    radial-gradient(1.5px 1.5px at 15% 20%, rgba(244, 114, 182, 0.45), transparent),
+    radial-gradient(1px 1px at 75% 35%, rgba(192, 132, 252, 0.45), transparent);
+}
+
+[data-theme="synthwave"] .cosmic-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 40% at 50% 100%, rgba(244, 63, 94, 0.18), transparent 70%),
+    linear-gradient(180deg, rgba(14, 5, 27, 0.1) 0%, rgba(10, 3, 20, 0.6) 100%);
+  z-index: 0;
+}
+
+/* 5. Midnight Obsidian Backdrop */
+[data-theme="obsidian"] .cosmic-backdrop {
+  background-color: #07080a;
+  background-image:
+    radial-gradient(circle at 25% 25%, rgba(56, 189, 248, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 75% 75%, rgba(148, 163, 184, 0.06) 0%, transparent 45%),
+    radial-gradient(1px 1px at 30% 40%, rgba(226, 232, 240, 0.3), transparent),
+    radial-gradient(1px 1px at 70% 60%, rgba(56, 189, 248, 0.35), transparent);
+}
+
+/* 6. Custom Theme Backdrop */
+[data-theme="custom"] .cosmic-backdrop {
+  background-color: var(--custom-bg, #140a04);
+  background-image:
+    radial-gradient(circle at 50% 20%, rgb(var(--custom-accent-rgb, 245 158 11) / 0.22) 0%, transparent 50%),
+    radial-gradient(circle at 20% 70%, rgb(var(--custom-secondary-rgb, 239 68 68) / 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 80% 60%, rgb(var(--custom-glow-rgb, 251 191 36) / 0.16) 0%, transparent 45%),
+    radial-gradient(1.5px 1.5px at 20% 30%, rgb(var(--custom-glow-rgb, 251 191 36) / 0.45), transparent),
+    radial-gradient(1px 1px at 80% 40%, rgb(var(--custom-secondary-rgb, 239 68 68) / 0.45), transparent);
+}
+
+/* ==========================================================================
+   NEON GLOW UTILITIES
+   ========================================================================== */
+
+.glow-cyan {
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.22), inset 0 0 10px rgba(34, 211, 238, 0.06);
+}
+
+.glow-magenta {
+  box-shadow: 0 0 14px rgba(236, 72, 153, 0.35), inset 0 0 6px rgba(236, 72, 153, 0.15);
+}
+
+.glow-purple {
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.35), inset 0 0 6px rgba(168, 85, 247, 0.15);
+}
+
+.glow-emerald {
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.28), inset 0 0 8px rgba(16, 185, 129, 0.1);
+}
+
+/* Sunset Beach Glows */
+[data-theme="beach"] .glow-cyan {
+  box-shadow: 0 0 16px rgba(14, 165, 233, 0.35), inset 0 0 8px rgba(45, 212, 191, 0.15);
+}
+[data-theme="beach"] .glow-purple {
+  box-shadow: 0 0 16px rgba(251, 146, 60, 0.35), inset 0 0 8px rgba(244, 63, 94, 0.15);
+}
+[data-theme="beach"] .glow-magenta {
+  box-shadow: 0 0 16px rgba(244, 63, 94, 0.35), inset 0 0 8px rgba(251, 146, 60, 0.15);
+}
+[data-theme="beach"] .glow-emerald {
+  box-shadow: 0 0 16px rgba(20, 184, 166, 0.35), inset 0 0 8px rgba(45, 212, 191, 0.15);
+}
+
+/* Emerald Canopy Glows */
+[data-theme="emerald"] .glow-cyan {
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.35), inset 0 0 8px rgba(16, 185, 129, 0.15);
+}
+[data-theme="emerald"] .glow-purple {
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.3), inset 0 0 8px rgba(5, 150, 105, 0.15);
+}
+[data-theme="emerald"] .glow-magenta {
+  box-shadow: 0 0 16px rgba(163, 230, 53, 0.3), inset 0 0 8px rgba(52, 211, 153, 0.12);
+}
+[data-theme="emerald"] .glow-emerald {
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.4), inset 0 0 8px rgba(52, 211, 153, 0.18);
+}
+
+/* Synthwave Outrun Glows */
+[data-theme="synthwave"] .glow-cyan {
+  box-shadow: 0 0 16px rgba(236, 72, 153, 0.4), inset 0 0 8px rgba(244, 63, 94, 0.18);
+}
+[data-theme="synthwave"] .glow-purple {
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.45), inset 0 0 8px rgba(168, 85, 247, 0.2);
+}
+[data-theme="synthwave"] .glow-magenta {
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.45), inset 0 0 8px rgba(236, 72, 153, 0.2);
+}
+[data-theme="synthwave"] .glow-emerald {
+  box-shadow: 0 0 16px rgba(249, 115, 22, 0.35), inset 0 0 8px rgba(251, 146, 60, 0.15);
+}
+
+/* Midnight Obsidian Glows */
+[data-theme="obsidian"] .glow-cyan {
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.28), inset 0 0 6px rgba(148, 163, 184, 0.12);
+}
+[data-theme="obsidian"] .glow-purple {
+  box-shadow: 0 0 14px rgba(148, 163, 184, 0.25), inset 0 0 6px rgba(226, 232, 240, 0.1);
+}
+[data-theme="obsidian"] .glow-magenta {
+  box-shadow: 0 0 14px rgba(125, 211, 252, 0.28), inset 0 0 6px rgba(148, 163, 184, 0.12);
+}
+[data-theme="obsidian"] .glow-emerald {
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25), inset 0 0 6px rgba(71, 85, 105, 0.1);
+}
+
+/* Custom Theme Glows */
+[data-theme="custom"] .glow-cyan {
+  box-shadow: 0 0 16px rgb(var(--custom-accent-rgb, 245 158 11) / 0.38), inset 0 0 8px rgb(var(--custom-glow-rgb, 251 191 36) / 0.15);
+}
+[data-theme="custom"] .glow-purple {
+  box-shadow: 0 0 16px rgb(var(--custom-secondary-rgb, 239 68 68) / 0.38), inset 0 0 8px rgb(var(--custom-accent-rgb, 245 158 11) / 0.15);
+}
+[data-theme="custom"] .glow-magenta {
+  box-shadow: 0 0 16px rgb(var(--custom-accent-rgb, 245 158 11) / 0.4), inset 0 0 8px rgb(var(--custom-secondary-rgb, 239 68 68) / 0.15);
+}
+[data-theme="custom"] .glow-emerald {
+  box-shadow: 0 0 16px rgb(var(--custom-glow-rgb, 251 191 36) / 0.35), inset 0 0 8px rgb(var(--custom-accent-rgb, 245 158 11) / 0.15);
+}
+
+/* ==========================================================================
+   THEME-SCOPED INTERFACE STYLES (Antigravity Glassmorphism & Accents)
+   ========================================================================== */
+
+/* 1. BEACH THEME */
+[data-theme="beach"] {
+  scrollbar-color: rgba(14, 165, 233, 0.35) transparent;
+}
+[data-theme="beach"] aside {
+  background-color: rgba(4, 22, 33, 0.88);
+  border-color: rgba(14, 165, 233, 0.25);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="beach"] header {
+  background-color: rgba(4, 25, 38, 0.85);
+  border-color: rgba(14, 165, 233, 0.25);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="beach"] [class*="border-cyan"] {
+  border-color: rgba(14, 165, 233, 0.32);
+}
+[data-theme="beach"] [class*="text-cyan"] {
+  color: #38bdf8;
+}
+[data-theme="beach"] [class*="bg-cyan"] {
+  background-color: rgba(14, 165, 233, 0.15);
+}
+[data-theme="beach"] :is([class*="bg-[#0a1320]"], [class*="bg-[#0b1320]"], [class*="bg-[#0b1420]"], [class*="bg-[#0f1420]"], [class*="bg-[#11141c]"], [class*="bg-[#161a24]"]) {
+  background-color: rgba(6, 26, 38, 0.86);
+}
+[data-theme="beach"] :is([class*="bg-[#0d1017]"], [class*="bg-[#071019]"], [class*="bg-[#0b0d12]"]) {
+  background-color: rgba(4, 18, 28, 0.9);
+}
+[data-theme="beach"] :is([class*="border-[#232a3b]"], [class*="border-[#1e2433]"]) {
+  border-color: rgba(14, 165, 233, 0.28);
+}
+[data-theme="beach"] [class*="bg-cyan"]:hover {
+  background-color: rgba(14, 165, 233, 0.28);
+}
+[data-theme="beach"] .active-channel-pill {
+  background-image: linear-gradient(to right, rgba(14, 165, 233, 0.35), rgba(20, 184, 166, 0.25), transparent);
+  border-color: rgba(45, 212, 191, 0.55);
+  box-shadow: 0 0 14px rgba(14, 165, 233, 0.25);
+}
+[data-theme="beach"] .chat-composer {
+  background-color: rgba(4, 25, 38, 0.92);
+  border-color: rgba(45, 212, 191, 0.45);
+}
+[data-theme="beach"] .chat-send-btn {
+  background-image: linear-gradient(135deg, #0284c7, #0d9488, #ea580c);
+  border-color: rgba(251, 146, 60, 0.55);
+  box-shadow: 0 0 16px rgba(251, 146, 60, 0.35);
+}
+[data-theme="beach"] .mini-equalizer-bar {
+  background-image: linear-gradient(to top, #f97316, #2dd4bf, #38bdf8);
+}
+
+/* 2. EMERALD CANOPY THEME */
+[data-theme="emerald"] {
+  scrollbar-color: rgba(16, 185, 129, 0.35) transparent;
+}
+[data-theme="emerald"] aside {
+  background-color: rgba(3, 20, 12, 0.88);
+  border-color: rgba(16, 185, 129, 0.25);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="emerald"] header {
+  background-color: rgba(3, 22, 14, 0.85);
+  border-color: rgba(16, 185, 129, 0.25);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="emerald"] [class*="border-cyan"] {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+[data-theme="emerald"] [class*="text-cyan"] {
+  color: #34d399;
+}
+[data-theme="emerald"] [class*="bg-cyan"] {
+  background-color: rgba(16, 185, 129, 0.15);
+}
+[data-theme="emerald"] :is([class*="bg-[#0a1320]"], [class*="bg-[#0b1320]"], [class*="bg-[#0b1420]"], [class*="bg-[#0f1420]"], [class*="bg-[#11141c]"], [class*="bg-[#161a24]"]) {
+  background-color: rgba(6, 28, 18, 0.86);
+}
+[data-theme="emerald"] :is([class*="bg-[#0d1017]"], [class*="bg-[#071019]"], [class*="bg-[#0b0d12]"]) {
+  background-color: rgba(3, 18, 11, 0.9);
+}
+[data-theme="emerald"] :is([class*="border-[#232a3b]"], [class*="border-[#1e2433]"]) {
+  border-color: rgba(16, 185, 129, 0.28);
+}
+[data-theme="emerald"] [class*="bg-cyan"]:hover {
+  background-color: rgba(16, 185, 129, 0.28);
+}
+[data-theme="emerald"] .active-channel-pill {
+  background-image: linear-gradient(to right, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.2), transparent);
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
+}
+[data-theme="emerald"] .chat-composer {
+  background-color: rgba(3, 22, 14, 0.92);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+[data-theme="emerald"] .chat-send-btn {
+  background-image: linear-gradient(135deg, #059669, #10b981, #84cc16);
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+}
+[data-theme="emerald"] .mini-equalizer-bar {
+  background-image: linear-gradient(to top, #059669, #10b981, #a3e635);
+}
+
+/* 3. SYNTHWAVE OUTRUN THEME */
+[data-theme="synthwave"] {
+  scrollbar-color: rgba(236, 72, 153, 0.35) transparent;
+}
+[data-theme="synthwave"] aside {
+  background-color: rgba(18, 6, 32, 0.88);
+  border-color: rgba(236, 72, 153, 0.25);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="synthwave"] header {
+  background-color: rgba(20, 7, 36, 0.85);
+  border-color: rgba(236, 72, 153, 0.25);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="synthwave"] [class*="border-cyan"] {
+  border-color: rgba(236, 72, 153, 0.32);
+}
+[data-theme="synthwave"] [class*="text-cyan"] {
+  color: #f472b6;
+}
+[data-theme="synthwave"] [class*="bg-cyan"] {
+  background-color: rgba(236, 72, 153, 0.15);
+}
+[data-theme="synthwave"] :is([class*="bg-[#0a1320]"], [class*="bg-[#0b1320]"], [class*="bg-[#0b1420]"], [class*="bg-[#0f1420]"], [class*="bg-[#11141c]"], [class*="bg-[#161a24]"]) {
+  background-color: rgba(22, 10, 42, 0.86);
+}
+[data-theme="synthwave"] :is([class*="bg-[#0d1017]"], [class*="bg-[#071019]"], [class*="bg-[#0b0d12]"]) {
+  background-color: rgba(14, 5, 27, 0.9);
+}
+[data-theme="synthwave"] :is([class*="border-[#232a3b]"], [class*="border-[#1e2433]"]) {
+  border-color: rgba(236, 72, 153, 0.28);
+}
+[data-theme="synthwave"] [class*="bg-cyan"]:hover {
+  background-color: rgba(236, 72, 153, 0.28);
+}
+[data-theme="synthwave"] .active-channel-pill {
+  background-image: linear-gradient(to right, rgba(236, 72, 153, 0.35), rgba(139, 92, 246, 0.25), transparent);
+  border-color: rgba(244, 63, 94, 0.55);
+  box-shadow: 0 0 14px rgba(236, 72, 153, 0.25);
+}
+[data-theme="synthwave"] .chat-composer {
+  background-color: rgba(20, 7, 36, 0.92);
+  border-color: rgba(244, 63, 94, 0.45);
+}
+[data-theme="synthwave"] .chat-send-btn {
+  background-image: linear-gradient(135deg, #db2777, #9333ea, #ea580c);
+  border-color: rgba(244, 63, 94, 0.55);
+  box-shadow: 0 0 16px rgba(236, 72, 153, 0.35);
+}
+[data-theme="synthwave"] .mini-equalizer-bar {
+  background-image: linear-gradient(to top, #ec4899, #8b5cf6, #f97316);
+}
+
+/* 4. MIDNIGHT OBSIDIAN THEME */
+[data-theme="obsidian"] {
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+[data-theme="obsidian"] aside {
+  background-color: rgba(10, 12, 16, 0.9);
+  border-color: rgba(148, 163, 184, 0.2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="obsidian"] header {
+  background-color: rgba(12, 14, 18, 0.88);
+  border-color: rgba(148, 163, 184, 0.2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="obsidian"] [class*="border-cyan"] {
+  border-color: rgba(148, 163, 184, 0.25);
+}
+[data-theme="obsidian"] [class*="text-cyan"] {
+  color: #38bdf8;
+}
+[data-theme="obsidian"] [class*="bg-cyan"] {
+  background-color: rgba(148, 163, 184, 0.12);
+}
+[data-theme="obsidian"] :is([class*="bg-[#0a1320]"], [class*="bg-[#0b1320]"], [class*="bg-[#0b1420]"], [class*="bg-[#0f1420]"], [class*="bg-[#11141c]"], [class*="bg-[#161a24]"]) {
+  background-color: rgba(15, 18, 24, 0.88);
+}
+[data-theme="obsidian"] :is([class*="bg-[#0d1017]"], [class*="bg-[#071019]"], [class*="bg-[#0b0d12]"]) {
+  background-color: rgba(9, 11, 15, 0.92);
+}
+[data-theme="obsidian"] :is([class*="border-[#232a3b]"], [class*="border-[#1e2433]"]) {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+[data-theme="obsidian"] [class*="bg-cyan"]:hover {
+  background-color: rgba(148, 163, 184, 0.24);
+}
+[data-theme="obsidian"] .active-channel-pill {
+  background-image: linear-gradient(to right, rgba(56, 189, 248, 0.25), rgba(148, 163, 184, 0.15), transparent);
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+}
+[data-theme="obsidian"] .chat-composer {
+  background-color: rgba(12, 14, 18, 0.94);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+[data-theme="obsidian"] .chat-send-btn {
+  background-image: linear-gradient(135deg, #0284c7, #3b82f6, #64748b);
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+}
+[data-theme="obsidian"] .mini-equalizer-bar {
+  background-image: linear-gradient(to top, #475569, #38bdf8, #e2e8f0);
+}
+
+/* 5. CUSTOM THEME */
+[data-theme="custom"] {
+  scrollbar-color: rgb(var(--custom-accent-rgb, 245 158 11) / 0.35) transparent;
+}
+[data-theme="custom"] body {
+  color: var(--custom-text, #e6eef8);
+}
+[data-theme="custom"] :is(.text-white:not(.chat-send-btn), .text-slate-100, .text-slate-200, [class*="text-[#e6e9f0]"], [class*="text-[#e6eef8]"], [class*="text-[#d8dde8]"], [class*="text-[#d6e0ed]"], [class*="text-[#d5dbe6]"], [class*="text-[#cfd6e6]"]) {
+  color: var(--custom-text, #e6eef8);
+}
+[data-theme="custom"] [class*="hover:text-white"]:hover {
+  color: var(--custom-text, #e6eef8);
+}
+[data-theme="custom"] :is(.text-slate-300, .text-gray-300, [class*="text-[#c9c0d6]"], [class*="text-[#c8d7ea]"], [class*="text-[#c7cfdf]"], [class*="text-[#c5cde0]"], [class*="text-[#c4d1e2]"], [class*="text-[#c4cad4]"], [class*="text-[#c2d3e8]"], [class*="text-[#c2c9d6]"], [class*="text-[#c0c7d6]"], [class*="text-[#b9c4de]"], [class*="text-[#b5bfd1]"], [class*="text-[#aab3c4]"], [class*="text-[#a9b4c7]"], [class*="text-[#a5b0c4]"], [class*="text-[#a3b6cc]"], [class*="text-[#a0aec0]"], [class*="text-[#a0acc0]"]) {
+  color: rgb(var(--custom-text-rgb, 230 238 248) / 0.82);
+}
+[data-theme="custom"] :is(.text-slate-400, .text-gray-400, [class*="text-[#9fb2c9]"], [class*="text-[#9ca6ba]"], [class*="text-[#9ba8bc]"], [class*="text-[#9ab0c7]"], [class*="text-[#9aa8be]"], [class*="text-[#9aa5bc]"], [class*="text-[#9aa3b5]"], [class*="text-[#8f9bb0]"], [class*="text-[#8ba1bd]"], [class*="text-[#8b95a7]"], [class*="text-[#7f95b0]"], [class*="text-[#7f94b0]"], [class*="text-[#7f8aa0]"], [class*="text-[#7d889c]"], [class*="text-[#7d879c]"], [class*="text-[#7d718a]"], [class*="text-[#7c92ae]"], [class*="text-[#7c869a]"], [class*="text-[#7c8599]"]) {
+  color: rgb(var(--custom-text-rgb, 230 238 248) / 0.62);
+}
+[data-theme="custom"] :is(.text-slate-500, .text-slate-600, .text-gray-500, [class*="text-[#717b91]"], [class*="text-[#6e829c]"], [class*="text-[#6e7b91]"], [class*="text-[#6e778c]"], [class*="text-[#6d839e]"], [class*="text-[#6d7890]"], [class*="text-[#6b7b95]"], [class*="text-[#64748b]"], [class*="text-[#60738e]"], [class*="text-[#60697d]"], [class*="text-[#5e7089]"], [class*="text-[#5e6778]"], [class*="text-[#59647a]"], [class*="text-[#424c65]"], [class*="text-[#3b4356]"], [class*="text-[#374151]"]) {
+  color: rgb(var(--custom-text-rgb, 230 238 248) / 0.46);
+}
+[data-theme="custom"] aside {
+  background-color: rgb(var(--custom-chrome-rgb, 29 16 4) / 0.88);
+  border-color: rgb(var(--custom-border-rgb, 66 34 11) / 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="custom"] header {
+  background-color: rgb(var(--custom-chrome-rgb, 29 16 4) / 0.85);
+  border-color: rgb(var(--custom-border-rgb, 66 34 11) / 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+[data-theme="custom"] [class*="border-cyan"] {
+  border-color: rgb(var(--custom-accent-rgb, 245 158 11) / 0.32);
+}
+[data-theme="custom"] [class*="text-cyan"] {
+  color: var(--custom-glow, #fbbf24);
+}
+[data-theme="custom"] [class*="bg-cyan"] {
+  background-color: rgb(var(--custom-accent-rgb, 245 158 11) / 0.14);
+}
+[data-theme="custom"] :is([class*="bg-[#0a1320]"], [class*="bg-[#0b1320]"], [class*="bg-[#0b1420]"], [class*="bg-[#0f1420]"], [class*="bg-[#11141c]"], [class*="bg-[#161a24]"]) {
+  background-color: rgb(var(--custom-surface-rgb, 34 19 4) / 0.86);
+}
+[data-theme="custom"] :is([class*="bg-[#0d1017]"], [class*="bg-[#071019]"], [class*="bg-[#0b0d12]"]) {
+  background-color: rgb(var(--custom-deep-rgb, 18 9 4) / 0.9);
+}
+[data-theme="custom"] :is([class*="border-[#232a3b]"], [class*="border-[#1e2433]"]) {
+  border-color: rgb(var(--custom-border-rgb, 66 34 11) / 0.75);
+}
+[data-theme="custom"] :is(aside, header, .theme-divider) {
+  border-color: var(--custom-border, #1b2d44);
+}
+[data-theme="custom"] [class*="bg-cyan"]:hover {
+  background-color: rgb(var(--custom-accent-rgb, 245 158 11) / 0.26);
+}
+[data-theme="custom"] .active-channel-pill {
+  background-image: linear-gradient(to right, rgb(var(--custom-accent-rgb, 245 158 11) / 0.35), rgb(var(--custom-secondary-rgb, 239 68 68) / 0.2), transparent);
+  border-color: rgb(var(--custom-glow-rgb, 251 191 36) / 0.55);
+  box-shadow: 0 0 14px rgb(var(--custom-accent-rgb, 245 158 11) / 0.25);
+}
+[data-theme="custom"] .chat-composer {
+  background-color: rgb(var(--custom-chrome-rgb, 29 16 4) / 0.92);
+  border-color: rgb(var(--custom-glow-rgb, 251 191 36) / 0.45);
+}
+[data-theme="custom"] .chat-send-btn {
+  background-image: linear-gradient(135deg, var(--custom-accent, #f59e0b), var(--custom-glow, #fbbf24), var(--custom-secondary, #ef4444));
+  border-color: rgb(var(--custom-glow-rgb, 251 191 36) / 0.55);
+  box-shadow: 0 0 16px rgb(var(--custom-accent-rgb, 245 158 11) / 0.35);
+}
+[data-theme="custom"] .mini-equalizer-bar {
+  background-image: linear-gradient(to top, var(--custom-secondary, #ef4444), var(--custom-accent, #f59e0b), var(--custom-glow, #fbbf24));
+}
+
+/* ==========================================================================
+   THEME-TINTED CHAT MESSAGE BUBBLES
+   ========================================================================== */
+.chat-message-bubble {
+  background: linear-gradient(135deg, rgba(10, 22, 38, 0.78) 0%, rgba(8, 16, 28, 0.68) 100%);
+  border: 1px solid rgba(0, 212, 255, 0.22);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(0, 212, 255, 0.08);
+}
+
+.chat-message-bubble-bot {
+  background: linear-gradient(135deg, rgba(12, 28, 48, 0.88) 0%, rgba(8, 20, 36, 0.82) 100%);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(0, 240, 255, 0.14);
+}
+
+html[data-theme="beach"] .chat-message-bubble {
+  background: linear-gradient(135deg, rgba(8, 44, 62, 0.72) 0%, rgba(6, 30, 46, 0.62) 100%);
+  border-color: rgba(34, 211, 238, 0.28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(103, 232, 249, 0.14);
+}
+
+html[data-theme="beach"] .chat-message-bubble-bot {
+  background: linear-gradient(135deg, rgba(10, 56, 78, 0.84) 0%, rgba(7, 38, 56, 0.76) 100%);
+  border-color: rgba(34, 211, 238, 0.42);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(103, 232, 249, 0.18);
+}
+
+html[data-theme="emerald"] .chat-message-bubble {
+  background: linear-gradient(135deg, rgba(10, 44, 28, 0.72) 0%, rgba(6, 28, 18, 0.62) 100%);
+  border-color: rgba(52, 211, 153, 0.28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(110, 231, 183, 0.14);
+}
+
+html[data-theme="emerald"] .chat-message-bubble-bot {
+  background: linear-gradient(135deg, rgba(14, 58, 38, 0.84) 0%, rgba(8, 36, 24, 0.76) 100%);
+  border-color: rgba(52, 211, 153, 0.42);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(110, 231, 183, 0.18);
+}
+
+html[data-theme="synthwave"] .chat-message-bubble {
+  background: linear-gradient(135deg, rgba(44, 16, 72, 0.72) 0%, rgba(26, 10, 48, 0.62) 100%);
+  border-color: rgba(232, 121, 249, 0.28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(240, 171, 252, 0.14);
+}
+
+html[data-theme="synthwave"] .chat-message-bubble-bot {
+  background: linear-gradient(135deg, rgba(58, 20, 92, 0.84) 0%, rgba(34, 12, 62, 0.76) 100%);
+  border-color: rgba(232, 121, 249, 0.42);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(240, 171, 252, 0.18);
+}
+
+html[data-theme="obsidian"] .chat-message-bubble {
+  background: linear-gradient(135deg, rgba(24, 32, 46, 0.74) 0%, rgba(15, 20, 30, 0.64) 100%);
+  border-color: rgba(148, 163, 184, 0.26);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(226, 232, 240, 0.12);
+}
+
+html[data-theme="obsidian"] .chat-message-bubble-bot {
+  background: linear-gradient(135deg, rgba(32, 42, 60, 0.84) 0%, rgba(20, 27, 40, 0.76) 100%);
+  border-color: rgba(148, 163, 184, 0.4);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(226, 232, 240, 0.16);
+}
+
+html[data-theme="custom"] .chat-message-bubble {
+  background: linear-gradient(135deg, rgb(var(--custom-bubble-top-rgb, 56 34 5) / 0.72) 0%, rgb(var(--custom-bubble-bottom-rgb, 40 23 5) / 0.62) 100%);
+  border-color: rgb(var(--custom-accent-rgb, 245 158 11) / 0.3);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgb(var(--custom-glow-rgb, 251 191 36) / 0.15);
+}
+
+html[data-theme="custom"] .chat-message-bubble-bot {
+  background: linear-gradient(135deg, rgb(var(--custom-bubble-bot-top-rgb, 72 44 6) / 0.84) 0%, rgb(var(--custom-bubble-bot-bottom-rgb, 49 29 5) / 0.76) 100%);
+  border-color: rgb(var(--custom-accent-rgb, 245 158 11) / 0.44);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgb(var(--custom-glow-rgb, 251 191 36) / 0.19);
+}
+
+/* ==========================================================================
+   HUD CONCENTRIC RING & EQUALIZER ANIMATIONS
+   ========================================================================== */
+@keyframes hud-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hud-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes eq-pulse-1 {
+  0%, 100% { height: 25%; }
+  50% { height: 95%; }
+}
+
+@keyframes eq-pulse-2 {
+  0%, 100% { height: 75%; }
+  35% { height: 20%; }
+  70% { height: 100%; }
+}
+
+@keyframes eq-pulse-3 {
+  0%, 100% { height: 45%; }
+  25% { height: 90%; }
+  65% { height: 30%; }
+}
+
+.animate-hud-spin {
+  animation: hud-spin 18s linear infinite;
+  will-change: transform;
+}
+
+.animate-hud-spin-reverse {
+  animation: hud-spin-reverse 12s linear infinite;
+  will-change: transform;
+}
+
+.animate-eq-1 {
+  animation: eq-pulse-1 1.1s ease-in-out infinite;
+}
+
+.animate-eq-2 {
+  animation: eq-pulse-2 0.85s ease-in-out infinite;
+}
+
+.animate-eq-3 {
+  animation: eq-pulse-3 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hud-spin,
+  .animate-hud-spin-reverse,
+  .animate-eq-1,
+  .animate-eq-2,
+  .animate-eq-3,
+  [data-theme="beach"] .cosmic-backdrop::after {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   WINDOWS DESKTOP CLIENT SHELL (32px Custom Frameless Titlebar)
+   ========================================================================== */
+.desktop-drag-region {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.desktop-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+html[data-desktop="true"] .h-screen {
+  height: calc(100vh - 32px) !important;
+}
+
+html[data-desktop="true"] .min-h-screen {
+  min-height: calc(100vh - 32px) !important;
+}
+
+html[data-desktop="true"] .modal-panel.fixed.inset-0 {
+  top: 32px;
+}
