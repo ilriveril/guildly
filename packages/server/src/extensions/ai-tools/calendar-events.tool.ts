@@ -216,15 +216,19 @@ export const calendarEventsTool: AiToolDefinition = {
         parts.push(`Location: ${occ.locationText}`);
       }
 
-      const capSuffix = occ.maxAttendees != null ? `/${occ.maxAttendees}` : '';
-      const rsvpSummary: string[] = [];
-      rsvpSummary.push(
-        `Going (${goingNames.length}${capSuffix})${goingNames.length > 0 ? `: ${goingNames.join(', ')}` : ''}`,
-      );
-      if (maybeNames.length > 0) {
-        rsvpSummary.push(`Maybe (${maybeNames.length}): ${maybeNames.join(', ')}`);
+      if (occ.rsvpEnabled) {
+        const capSuffix = occ.maxAttendees != null ? `/${occ.maxAttendees}` : '';
+        const rsvpSummary: string[] = [];
+        rsvpSummary.push(
+          `Going (${goingNames.length}${capSuffix})${goingNames.length > 0 ? `: ${goingNames.join(', ')}` : ''}`,
+        );
+        if (maybeNames.length > 0) {
+          rsvpSummary.push(`Maybe (${maybeNames.length}): ${maybeNames.join(', ')}`);
+        }
+        parts.push(rsvpSummary.join(' | '));
+      } else {
+        parts.push('Informational (no RSVP)');
       }
-      parts.push(rsvpSummary.join(' | '));
 
       if (occ.description) {
         const snippet = occ.description.replace(/\s+/g, ' ').trim().slice(0, 200);

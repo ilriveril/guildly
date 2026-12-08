@@ -682,6 +682,7 @@ model CalendarEvent {
   color           String                 @default("#6366f1")
   locationText    String?
   linkedChannelId String?
+  rsvpEnabled     Boolean                @default(true)
   maxAttendees    Int?
   recurrenceFreq  CalendarRecurrenceFreq @default(NONE)
   /// Optional inclusive YYYY-MM-DD end date for recurring series.
@@ -725,6 +726,7 @@ model CalendarEventException {
   hasLocationOverride Boolean  @default(false)
   linkedChannelId     String?
   hasLinkedChannelOverride Boolean @default(false)
+  rsvpEnabled         Boolean?
   maxAttendees        Int?
   hasMaxAttendeesOverride Boolean @default(false)
   reminderMinutes     Int[]    @default([])

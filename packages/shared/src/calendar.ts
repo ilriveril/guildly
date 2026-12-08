@@ -60,6 +60,7 @@ export interface CalendarEventOccurrenceDTO {
   color: string;
   locationText: string | null;
   linkedChannelId: string | null;
+  rsvpEnabled: boolean;
   maxAttendees: number | null;
   recurrenceFreq: CalendarRecurrenceFrequency;
   recurrenceUntil: string | null;
@@ -110,6 +111,7 @@ export const createCalendarEventSchema = z
     color: z.string().regex(hexColorRegex, 'Invalid color hex').default(DEFAULT_CALENDAR_COLOR),
     locationText: z.string().trim().max(240).nullable().optional(),
     linkedChannelId: z.string().uuid().nullable().optional(),
+    rsvpEnabled: z.boolean().default(true),
     maxAttendees: z.number().int().min(1).max(10000).nullable().optional(),
     recurrenceFreq: z.enum(CALENDAR_RECURRENCE_FREQUENCIES).default('NONE'),
     recurrenceUntil: calendarDateOnlySchema.nullable().optional(),
@@ -141,6 +143,7 @@ export const updateCalendarEventSchema = z
     color: z.string().regex(hexColorRegex).optional(),
     locationText: z.string().trim().max(240).nullable().optional(),
     linkedChannelId: z.string().uuid().nullable().optional(),
+    rsvpEnabled: z.boolean().optional(),
     maxAttendees: z.number().int().min(1).max(10000).nullable().optional(),
     recurrenceFreq: z.enum(CALENDAR_RECURRENCE_FREQUENCIES).optional(),
     recurrenceUntil: calendarDateOnlySchema.nullable().optional(),

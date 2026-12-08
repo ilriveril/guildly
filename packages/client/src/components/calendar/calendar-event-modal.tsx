@@ -96,6 +96,7 @@ export function CalendarEventModal({
   const [locationMode, setLocationMode] = useState<'none' | 'text' | 'channel'>('none');
   const [locationText, setLocationText] = useState('');
   const [linkedChannelId, setLinkedChannelId] = useState('');
+  const [rsvpEnabled, setRsvpEnabled] = useState(true);
   const [maxAttendees, setMaxAttendees] = useState('');
   const [recurrenceFreq, setRecurrenceFreq] = useState<CalendarRecurrenceFrequency>('NONE');
   const [recurrenceEndMode, setRecurrenceEndMode] = useState<'never' | 'until' | 'count'>('never');
@@ -141,6 +142,7 @@ export function CalendarEventModal({
         setLocationText('');
         setLinkedChannelId('');
       }
+      setRsvpEnabled(editingEvent.rsvpEnabled);
       setMaxAttendees(editingEvent.maxAttendees != null ? String(editingEvent.maxAttendees) : '');
       setRecurrenceFreq(editingEvent.recurrenceFreq);
       if (editingEvent.recurrenceUntil) {
@@ -174,6 +176,7 @@ export function CalendarEventModal({
       setLocationMode('none');
       setLocationText('');
       setLinkedChannelId('');
+      setRsvpEnabled(true);
       setMaxAttendees('');
       setRecurrenceFreq('NONE');
       setRecurrenceEndMode('never');
@@ -210,7 +213,7 @@ export function CalendarEventModal({
       return;
     }
 
-    const parsedMax = maxAttendees.trim() ? Number(maxAttendees.trim()) : null;
+    const parsedMax = rsvpEnabled && maxAttendees.trim() ? Number(maxAttendees.trim()) : null;
     if (parsedMax !== null && (!Number.isInteger(parsedMax) || parsedMax < 1)) {
       setError('Max attendees must be a positive whole number');
       return;
@@ -240,14 +243,15 @@ export function CalendarEventModal({
         color,
         locationText: locationMode === 'text' ? locationText.trim() || null : null,
         linkedChannelId: locationMode === 'channel' ? linkedChannelId || null : null,
-        maxAttendees: parsedMax,
+        rsvpEnabled,
+        maxAttendees: rsvpEnabled ? parsedMax : null,
         recurrenceFreq,
         recurrenceUntil:
           recurrenceFreq !== 'NONE' && recurrenceEndMode === 'until'
             ? recurrenceUntil || null
             : null,
         recurrenceCount: parsedCount,
-        reminderMinutes: allDay ? [] : reminderMinutes,
+        reminderMinutes: allDay || !rsvpEnabled ? [] : reminderMinutes,
       };
 
       if (editingEvent) {
@@ -494,9 +498,30 @@ export function CalendarEventModal({
               </div>
             )}
 
+            {/* RSVP Toggle & Capacity */}
+            <div className="rounded-xl border border-[#232a3b] bg-[#0b0d12]/70 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-medium text-slate-200">Allow RSVPs</div>
+                  <p className="text-[11px] text-[#8b95a7] mt-0.5">
+                    Turn off for holidays, birthdays, deadlines, or informational dates.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={rsvpEnabled}
+                    onChange={(e) => setRsvpEnabled(e.target.checked)}
+                    className="rounded border-[#232a3b] bg-[#0b0d12] text-indigo-500 focus:ring-indigo-500"
+                  />
+                  <span>{rsvpEnabled ? 'Enabled' : 'Off'}</span>
+                </label>
+              </div>
+            </div>
+
             {/* Location & Capacity */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2 space-y-2">
+            <div className={`grid grid-cols-1 ${rsvpEnabled ? 'sm:grid-cols-3' : ''} gap-3`}>
+              <div className={`${rsvpEnabled ? 'sm:col-span-2' : ''} space-y-2`}>
                 <label className="block text-xs font-medium text-[#8b95a7]">Location</label>
                 <div className="flex gap-1.5">
                   {(['none', 'channel', 'text'] as const).map((mode) => (
@@ -541,24 +566,26 @@ export function CalendarEventModal({
                 )}
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#8b95a7] mb-1">
-                  Max Attendees
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={maxAttendees}
-                  onChange={(e) => setMaxAttendees(e.target.value)}
-                  placeholder="Unlimited"
-                  className="w-full rounded-lg border border-[#232a3b] bg-[#0b0d12] px-3 py-2 text-xs text-white placeholder-[#566074] focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
+              {rsvpEnabled && (
+                <div>
+                  <label className="block text-xs font-medium text-[#8b95a7] mb-1">
+                    Max Attendees
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={maxAttendees}
+                    onChange={(e) => setMaxAttendees(e.target.value)}
+                    placeholder="Unlimited"
+                    className="w-full rounded-lg border border-[#232a3b] bg-[#0b0d12] px-3 py-2 text-xs text-white placeholder-[#566074] focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Reminders */}
-            {!allDay && (
+            {!allDay && rsvpEnabled && (
               <div>
                 <label className="block text-xs font-medium text-[#8b95a7] mb-1.5">
                   Reminders (sent to Going / Maybe RSVPs)

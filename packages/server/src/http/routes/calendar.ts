@@ -184,11 +184,12 @@ export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
           color: input.color,
           locationText: input.locationText ?? null,
           linkedChannelId: input.linkedChannelId ?? null,
-          maxAttendees: input.maxAttendees ?? null,
+          rsvpEnabled: input.rsvpEnabled,
+          maxAttendees: input.rsvpEnabled ? (input.maxAttendees ?? null) : null,
           recurrenceFreq: input.recurrenceFreq,
           recurrenceUntil: input.recurrenceFreq === 'NONE' ? null : (input.recurrenceUntil ?? null),
           recurrenceCount: input.recurrenceFreq === 'NONE' ? null : (input.recurrenceCount ?? null),
-          reminderMinutes: input.allDay ? [] : input.reminderMinutes,
+          reminderMinutes: input.allDay || !input.rsvpEnabled ? [] : input.reminderMinutes,
         },
         include: {
           exceptions: true,
@@ -288,12 +289,24 @@ export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
           ...(input.linkedChannelId !== undefined
             ? { linkedChannelId: input.linkedChannelId, hasLinkedChannelOverride: true }
             : {}),
+          ...(input.rsvpEnabled !== undefined ? { rsvpEnabled: input.rsvpEnabled } : {}),
           ...(input.maxAttendees !== undefined
-            ? { maxAttendees: input.maxAttendees, hasMaxAttendeesOverride: true }
-            : {}),
+            ? {
+                maxAttendees: input.rsvpEnabled === false ? null : input.maxAttendees,
+                hasMaxAttendeesOverride: true,
+              }
+            : input.rsvpEnabled === false
+              ? { maxAttendees: null, hasMaxAttendeesOverride: true }
+              : {}),
           ...(input.reminderMinutes !== undefined
-            ? { reminderMinutes: input.allDay ? [] : input.reminderMinutes, hasReminderOverride: true }
-            : {}),
+            ? {
+                reminderMinutes:
+                  input.allDay || input.rsvpEnabled === false ? [] : input.reminderMinutes,
+                hasReminderOverride: true,
+              }
+            : input.rsvpEnabled === false
+              ? { reminderMinutes: [], hasReminderOverride: true }
+              : {}),
         };
 
         await ctx.prisma.calendarEventException.upsert({
@@ -328,6 +341,7 @@ export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
         }
 
         const nextFreq = input.recurrenceFreq ?? existing.recurrenceFreq;
+        const nextRsvpEnabled = input.rsvpEnabled ?? existing.rsvpEnabled;
 
         await ctx.prisma.calendarEvent.update({
           where: { id: eventId },
@@ -343,7 +357,12 @@ export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
             ...(input.color !== undefined ? { color: input.color } : {}),
             ...(input.locationText !== undefined ? { locationText: input.locationText } : {}),
             ...(input.linkedChannelId !== undefined ? { linkedChannelId: input.linkedChannelId } : {}),
-            ...(input.maxAttendees !== undefined ? { maxAttendees: input.maxAttendees } : {}),
+            rsvpEnabled: nextRsvpEnabled,
+            ...(!nextRsvpEnabled
+              ? { maxAttendees: null }
+              : input.maxAttendees !== undefined
+                ? { maxAttendees: input.maxAttendees }
+                : {}),
             recurrenceFreq: nextFreq,
             recurrenceUntil:
               nextFreq === 'NONE'
@@ -357,10 +376,10 @@ export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
                 : input.recurrenceCount !== undefined
                   ? input.recurrenceCount
                   : existing.recurrenceCount,
-            ...(input.reminderMinutes !== undefined
-              ? { reminderMinutes: nextAllDay ? [] : input.reminderMinutes }
-              : nextAllDay
-                ? { reminderMinutes: [] }
+            ...(nextAllDay || !nextRsvpEnabled
+              ? { reminderMinutes: [] }
+              : input.reminderMinutes !== undefined
+                ? { reminderMinutes: input.reminderMinutes }
                 : {}),
           },
         });
@@ -472,6 +491,11 @@ export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
         const ex = event.exceptions[0];
         if (ex?.isCancelled) {
           throw new HttpError(404, 'Event occurrence was cancelled');
+        }
+
+        const effectiveRsvpEnabled = ex?.rsvpEnabled ?? event.rsvpEnabled;
+        if (!effectiveRsvpEnabled) {
+          throw new HttpError(400, 'RSVPs are disabled for this event');
         }
 
         const effectiveMaxAttendees = ex?.hasMaxAttendeesOverride

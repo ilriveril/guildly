@@ -236,6 +236,11 @@ export function CalendarEventDrawer({
                   ↻ {RECURRENCE_BADGE[event.recurrenceFreq] || 'Recurring'}
                 </span>
               )}
+              {!event.rsvpEnabled && (
+                <span className="inline-flex items-center rounded-md bg-slate-500/15 border border-slate-500/30 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                  Informational
+                </span>
+              )}
               {event.isException && (
                 <span className="inline-flex items-center rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-medium text-amber-300">
                   Edited occurrence
@@ -276,7 +281,7 @@ export function CalendarEventDrawer({
                 )}
               </div>
             )}
-            {event.reminderMinutes.length > 0 && !event.allDay && (
+            {event.rsvpEnabled && event.reminderMinutes.length > 0 && !event.allDay && (
               <div className="text-[11px] text-emerald-400/90 flex items-center gap-1.5">
                 <span>🔔</span>
                 <span>
@@ -326,71 +331,73 @@ export function CalendarEventDrawer({
           )}
 
           {/* RSVP Controls */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e778c]">
-                Your RSVP
-              </span>
-              {event.maxAttendees != null && (
-                <span
-                  className={`text-[11px] font-medium ${
-                    isAtCapacity ? 'text-rose-400' : 'text-[#8b95a7]'
-                  }`}
-                >
-                  {goingRsvps.length} / {event.maxAttendees} spots filled
+          {event.rsvpEnabled && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e778c]">
+                  Your RSVP
                 </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { status: 'GOING', label: '✓ Going', activeCls: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300' },
-                  { status: 'MAYBE', label: '? Maybe', activeCls: 'bg-amber-500/20 border-amber-500/50 text-amber-300' },
-                  { status: 'DECLINED', label: '✕ Declined', activeCls: 'bg-rose-500/20 border-rose-500/50 text-rose-300' },
-                ] as const
-              ).map((opt) => {
-                const active = myRsvp?.status === opt.status;
-                const disabled = rsvpBusy || (opt.status === 'GOING' && isAtCapacity);
-                return (
-                  <button
-                    key={opt.status}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => handleRsvp(opt.status)}
-                    title={
-                      opt.status === 'GOING' && isAtCapacity
-                        ? 'Event is at full capacity'
-                        : active
-                          ? 'Click to clear RSVP'
-                          : undefined
-                    }
-                    className={`py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                      active
-                        ? opt.activeCls
-                        : 'bg-[#0b0d12] border-[#232a3b] text-[#8b95a7] hover:text-white hover:border-[#344058]'
+                {event.maxAttendees != null && (
+                  <span
+                    className={`text-[11px] font-medium ${
+                      isAtCapacity ? 'text-rose-400' : 'text-[#8b95a7]'
                     }`}
                   >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+                    {goingRsvps.length} / {event.maxAttendees} spots filled
+                  </span>
+                )}
+              </div>
 
-            {myRsvp && (myRsvp.status === 'GOING' || myRsvp.status === 'MAYBE') && !event.allDay && (
-              <button
-                type="button"
-                disabled={rsvpBusy}
-                onClick={handleToggleMute}
-                className="w-full flex items-center justify-between rounded-lg border border-[#232a3b] bg-[#0b0d12]/60 px-3 py-2 text-xs text-[#8b95a7] hover:text-white transition cursor-pointer"
-              >
-                <span>Event reminders</span>
-                <span className={myRsvp.remindersMuted ? 'text-rose-400 font-medium' : 'text-emerald-400 font-medium'}>
-                  {myRsvp.remindersMuted ? '🔇 Muted' : '🔔 Active'}
-                </span>
-              </button>
-            )}
-          </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { status: 'GOING', label: '✓ Going', activeCls: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300' },
+                    { status: 'MAYBE', label: '? Maybe', activeCls: 'bg-amber-500/20 border-amber-500/50 text-amber-300' },
+                    { status: 'DECLINED', label: '✕ Declined', activeCls: 'bg-rose-500/20 border-rose-500/50 text-rose-300' },
+                  ] as const
+                ).map((opt) => {
+                  const active = myRsvp?.status === opt.status;
+                  const disabled = rsvpBusy || (opt.status === 'GOING' && isAtCapacity);
+                  return (
+                    <button
+                      key={opt.status}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => handleRsvp(opt.status)}
+                      title={
+                        opt.status === 'GOING' && isAtCapacity
+                          ? 'Event is at full capacity'
+                          : active
+                            ? 'Click to clear RSVP'
+                            : undefined
+                      }
+                      className={`py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        active
+                          ? opt.activeCls
+                          : 'bg-[#0b0d12] border-[#232a3b] text-[#8b95a7] hover:text-white hover:border-[#344058]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {myRsvp && (myRsvp.status === 'GOING' || myRsvp.status === 'MAYBE') && !event.allDay && (
+                <button
+                  type="button"
+                  disabled={rsvpBusy}
+                  onClick={handleToggleMute}
+                  className="w-full flex items-center justify-between rounded-lg border border-[#232a3b] bg-[#0b0d12]/60 px-3 py-2 text-xs text-[#8b95a7] hover:text-white transition cursor-pointer"
+                >
+                  <span>Event reminders</span>
+                  <span className={myRsvp.remindersMuted ? 'text-rose-400 font-medium' : 'text-emerald-400 font-medium'}>
+                    {myRsvp.remindersMuted ? '🔇 Muted' : '🔔 Active'}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Description */}
           {event.description && (
@@ -405,36 +412,38 @@ export function CalendarEventDrawer({
           )}
 
           {/* Attendee Lists */}
-          <div className="space-y-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6e778c]">
-              Attendees
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-medium text-emerald-400">
-                Going ({goingRsvps.length})
+          {event.rsvpEnabled && (
+            <div className="space-y-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6e778c]">
+                Attendees
               </div>
-              {renderAttendeeChips(goingRsvps, 'No one confirmed yet')}
-            </div>
 
-            {maybeRsvps.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium text-amber-400">
-                  Maybe ({maybeRsvps.length})
+                <div className="text-[11px] font-medium text-emerald-400">
+                  Going ({goingRsvps.length})
                 </div>
-                {renderAttendeeChips(maybeRsvps, '')}
+                {renderAttendeeChips(goingRsvps, 'No one confirmed yet')}
               </div>
-            )}
 
-            {declinedRsvps.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-medium text-rose-400">
-                  Declined ({declinedRsvps.length})
+              {maybeRsvps.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-amber-400">
+                    Maybe ({maybeRsvps.length})
+                  </div>
+                  {renderAttendeeChips(maybeRsvps, '')}
                 </div>
-                {renderAttendeeChips(declinedRsvps, '')}
-              </div>
-            )}
-          </div>
+              )}
+
+              {declinedRsvps.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-rose-400">
+                    Declined ({declinedRsvps.length})
+                  </div>
+                  {renderAttendeeChips(declinedRsvps, '')}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Footer Actions */}

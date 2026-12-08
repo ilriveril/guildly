@@ -35,6 +35,7 @@ function makeEvent(
     color: '#6366f1',
     locationText: null,
     linkedChannelId: null,
+    rsvpEnabled: true,
     maxAttendees: 10,
     recurrenceFreq: 'NONE',
     recurrenceUntil: null,
@@ -148,6 +149,7 @@ describe('Calendar recurrence expansion', () => {
           hasLocationOverride: false,
           linkedChannelId: null,
           hasLinkedChannelOverride: false,
+          rsvpEnabled: null,
           maxAttendees: null,
           hasMaxAttendeesOverride: false,
           reminderMinutes: [],
@@ -173,6 +175,7 @@ describe('Calendar recurrence expansion', () => {
           hasLocationOverride: false,
           linkedChannelId: null,
           hasLinkedChannelOverride: false,
+          rsvpEnabled: null,
           maxAttendees: 20,
           hasMaxAttendeesOverride: true,
           reminderMinutes: [60],
@@ -236,6 +239,30 @@ describe('Calendar recurrence expansion', () => {
     expect(occurrences[0]!.allDay).toBe(true);
     expect(occurrences[0]!.startDate).toBe('2026-04-10');
     expect(occurrences[0]!.endDate).toBe('2026-04-12');
+  });
+
+  it('omits RSVPs and maxAttendees when rsvpEnabled is false (holidays/informational dates)', () => {
+    const event = makeEvent({
+      title: 'Christmas Day',
+      allDay: true,
+      startDate: '2026-12-25',
+      endDate: '2026-12-25',
+      startAt: new Date('2026-12-25T00:00:00.000Z'),
+      endAt: new Date('2026-12-25T23:59:59.999Z'),
+      rsvpEnabled: false,
+      maxAttendees: 50,
+    });
+
+    const occurrences = expandCalendarEventOccurrences(
+      event,
+      new Date('2026-12-01T00:00:00.000Z'),
+      new Date('2026-12-31T23:59:59.000Z'),
+    );
+
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]!.rsvpEnabled).toBe(false);
+    expect(occurrences[0]!.maxAttendees).toBeNull();
+    expect(occurrences[0]!.rsvps).toEqual([]);
   });
 });
 

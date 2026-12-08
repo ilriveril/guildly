@@ -296,6 +296,7 @@ export function expandCalendarEventOccurrences(
       continue;
     }
 
+    const finalRsvpEnabled = ex?.rsvpEnabled ?? event.rsvpEnabled;
     const finalAllDay = ex?.allDay ?? event.allDay;
     const finalStartAt = ex?.startAt ?? occStartAt;
     const finalEndAt = ex?.endAt ?? occEndAt;
@@ -331,14 +332,19 @@ export function expandCalendarEventOccurrences(
         linkedChannelId: ex?.hasLinkedChannelOverride
           ? (ex.linkedChannelId ?? null)
           : event.linkedChannelId,
-        maxAttendees: ex?.hasMaxAttendeesOverride ? (ex.maxAttendees ?? null) : event.maxAttendees,
+        rsvpEnabled: finalRsvpEnabled,
+        maxAttendees: finalRsvpEnabled
+          ? ex?.hasMaxAttendeesOverride
+            ? (ex.maxAttendees ?? null)
+            : event.maxAttendees
+          : null,
         recurrenceFreq: event.recurrenceFreq,
         recurrenceUntil: event.recurrenceUntil,
         recurrenceCount: event.recurrenceCount,
         isRecurring,
         isException: Boolean(ex),
         reminderMinutes: ex?.hasReminderOverride ? ex.reminderMinutes : event.reminderMinutes,
-        rsvps: serializeRsvps(rsvpsByDate.get(occurrenceDate) ?? []),
+        rsvps: finalRsvpEnabled ? serializeRsvps(rsvpsByDate.get(occurrenceDate) ?? []) : [],
         createdAt: event.createdAt.toISOString(),
         updatedAt: (ex?.updatedAt ?? event.updatedAt).toISOString(),
       });

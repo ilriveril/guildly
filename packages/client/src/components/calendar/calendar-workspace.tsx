@@ -713,25 +713,33 @@ export function CalendarWorkspace({ channelId }: { channelId: string }) {
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0">
-                                <span className="text-[11px] text-[#8b95a7]">
-                                  {goingCount}
-                                  {ev.maxAttendees != null ? `/${ev.maxAttendees}` : ''} going
-                                </span>
-                                {myRsvp && (
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                      myRsvp.status === 'GOING'
-                                        ? 'bg-emerald-500/20 text-emerald-300'
-                                        : myRsvp.status === 'MAYBE'
-                                          ? 'bg-amber-500/20 text-amber-300'
-                                          : 'bg-rose-500/20 text-rose-300'
-                                    }`}
-                                  >
-                                    {myRsvp.status === 'GOING'
-                                      ? 'Going'
-                                      : myRsvp.status === 'MAYBE'
-                                        ? 'Maybe'
-                                        : 'Declined'}
+                                {ev.rsvpEnabled ? (
+                                  <>
+                                    <span className="text-[11px] text-[#8b95a7]">
+                                      {goingCount}
+                                      {ev.maxAttendees != null ? `/${ev.maxAttendees}` : ''} going
+                                    </span>
+                                    {myRsvp && (
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                          myRsvp.status === 'GOING'
+                                            ? 'bg-emerald-500/20 text-emerald-300'
+                                            : myRsvp.status === 'MAYBE'
+                                              ? 'bg-amber-500/20 text-amber-300'
+                                              : 'bg-rose-500/20 text-rose-300'
+                                        }`}
+                                      >
+                                        {myRsvp.status === 'GOING'
+                                          ? 'Going'
+                                          : myRsvp.status === 'MAYBE'
+                                            ? 'Maybe'
+                                            : 'Declined'}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-500/15 text-slate-300">
+                                    Note
                                   </span>
                                 )}
                               </div>
