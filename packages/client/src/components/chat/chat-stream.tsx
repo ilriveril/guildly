@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -42,6 +43,15 @@ import {
   isDesktopPointerViewport,
   type FocusComposerOptions,
 } from '@/lib/composer-focus';
+import {
+  formatDayDividerLabel,
+  formatFullTimestamp,
+  formatMessageTime,
+  formatMessageTimestamp,
+  getLocalDayKey,
+  isSameLocalDay,
+  msUntilNextLocalMidnight,
+} from '@/lib/chat-timestamps';
 import { fileToBase64 } from '@/lib/files';
 import { useGuildStore, type ChatMessage } from '@/stores/guild-store';
 import { MessageWidgetsRenderer } from '@/components/widgets/widget-registry';
@@ -139,14 +149,6 @@ function saveStoredSplitRatio(ratio: number): void {
     );
   } catch {
     // ignore storage errors
-  }
-}
-
-function formatTime(iso: string) {
-  try {
-    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
   }
 }
 
@@ -263,6 +265,33 @@ export function ChatStream({
   const [composerEmojiPickerOpen, setComposerEmojiPickerOpen] = useState(false);
   const [reactionFullPickerMsgId, setReactionFullPickerMsgId] = useState<string | null>(null);
   const [emojiAutocompleteIdx, setEmojiAutocompleteIdx] = useState(0);
+  const [currentDayKey, setCurrentDayKey] = useState(() => getLocalDayKey(new Date()));
+
+  // Refresh "Today" / "Yesterday" labels across midnight or when returning to an idle tab.
+  useEffect(() => {
+    const syncDayKey = () => {
+      const nextKey = getLocalDayKey(new Date());
+      setCurrentDayKey((prev) => (prev === nextKey ? prev : nextKey));
+    };
+
+    const timer = window.setTimeout(syncDayKey, msUntilNextLocalMidnight());
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') syncDayKey();
+    };
+    window.addEventListener('focus', syncDayKey);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', syncDayKey);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [currentDayKey]);
+
+  const nowForTimestamps = useMemo(() => {
+    void currentDayKey;
+    return new Date();
+  }, [currentDayKey]);
   const [emojiAutocompleteDismissed, setEmojiAutocompleteDismissed] = useState(false);
   const customEmojis = useGuildStore((s) => s.emojis);
   const customEmojisById = useMemo(
@@ -2081,6 +2110,7 @@ export function ChatStream({
 
             {items.map((msg, idx) => {
               const prev = items[idx - 1];
+              const showDayDivider = !prev || !isSameLocalDay(prev.createdAt, msg.createdAt);
               const messageWidgets = extractMessageWidgets(msg.metadata);
               const webhookWidget = messageWidgets.find(
                 (w): w is WebhookCardWidgetPayload => w.type === 'webhook-card',
@@ -2089,6 +2119,7 @@ export function ChatStream({
                 ? extractMessageWidgets(prev.metadata).some((w) => w.type === 'webhook-card')
                 : false;
               const compact =
+                !showDayDivider &&
                 !msg.replyTo &&
                 prev &&
                 prev.author.id === msg.author.id &&
@@ -2109,10 +2140,27 @@ export function ChatStream({
 
               const showCyberCardFrame = true;
 
+              const dayDividerLabel = showDayDivider
+                ? formatDayDividerLabel(msg.createdAt, nowForTimestamps)
+                : '';
+
               return (
-                <div
-                  key={msg.id}
-                  ref={(el) => {
+                <Fragment key={msg.id}>
+                  {showDayDivider && dayDividerLabel && (
+                    <div
+                      role="separator"
+                      aria-label={dayDividerLabel}
+                      className="flex items-center gap-3 my-3 px-2 select-none"
+                    >
+                      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#23324a] to-[#23324a]" />
+                      <span className="rounded-full border border-[#23324a]/80 bg-[#0d1523]/90 px-3 py-0.5 text-[11px] font-semibold tracking-wide text-[#8ba1bd] shadow-sm">
+                        {dayDividerLabel}
+                      </span>
+                      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#23324a] to-[#23324a]" />
+                    </div>
+                  )}
+                  <div
+                    ref={(el) => {
                     messageRefs.current[msg.id] = el;
                   }}
                   onClick={() => {
@@ -2295,9 +2343,13 @@ export function ChatStream({
 
                   <div className="flex items-start gap-2 sm:gap-3">
                     {compact ? (
-                      <div className="w-8 sm:w-9 shrink-0 text-[10px] text-transparent group-hover:text-[#6e829c] text-right select-none pt-1">
-                        {formatTime(msg.createdAt)}
-                      </div>
+                      <time
+                        dateTime={msg.createdAt}
+                        title={formatFullTimestamp(msg.createdAt)}
+                        className="w-8 sm:w-9 shrink-0 text-[10px] text-transparent group-hover:text-[#6e829c] text-right select-none pt-1 cursor-default"
+                      >
+                        {formatMessageTime(msg.createdAt)}
+                      </time>
                     ) : (
                       <div
                         className={`relative h-8 w-8 sm:h-9 sm:w-9 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 select-none ${
@@ -2381,9 +2433,13 @@ export function ChatStream({
                                 {msg.author.displayName} is thinking…
                               </span>
                             )}
-                            <span className="text-[10px] text-[#7f95b0]">
-                              {formatTime(msg.createdAt)}
-                            </span>
+                            <time
+                              dateTime={msg.createdAt}
+                              title={formatFullTimestamp(msg.createdAt)}
+                              className="text-[10px] text-[#7f95b0] cursor-default"
+                            >
+                              {formatMessageTimestamp(msg.createdAt, nowForTimestamps)}
+                            </time>
                             {msg.isPinned && (
                               <span className="text-[10px] text-amber-400 font-medium">📌 Pinned</span>
                             )}
@@ -2569,6 +2625,7 @@ export function ChatStream({
                     </div>
                   </div>
                 </div>
+                </Fragment>
               );
             })}
               </div>
