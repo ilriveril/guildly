@@ -41,6 +41,8 @@ export type LinkPreviewMediaType =
 export interface LinkPreviewMedia {
   type: LinkPreviewMediaType;
   streamUrl?: string;
+  mp4Url?: string;
+  posterUrl?: string;
   embedUrl?: string;
   thumbnail?: string;
   duration?: number;
@@ -58,6 +60,7 @@ export interface KlipyGifDTO {
   pageUrl: string;
   gifUrl: string;
   previewUrl: string;
+  posterUrl?: string;
   mp4Url?: string;
   width?: number;
   height?: number;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KlipyGifDTO, KlipyStatusDTO } from '@guildly/shared';
 import { api, ApiError } from '@/lib/api';
+import { GifPlayer } from './media';
 
 export interface GifPickerProps {
   open: boolean;
@@ -347,12 +348,14 @@ export function GifPicker({ open, canManageGuild, onClose, onSelectGif }: GifPic
                   title={gif.title}
                   className="group relative overflow-hidden rounded-lg border border-[#1c283d] bg-[#070d18] hover:border-cyan-400/70 focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <GifPlayer
                     src={gif.previewUrl}
+                    posterUrl={gif.posterUrl}
                     alt={gif.title}
-                    loading="lazy"
-                    className="h-28 w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    hidePausedBadge
+                    fillContainer
+                    className="h-28 w-full"
+                    mediaClassName="h-28 w-full object-cover transition-transform duration-200 group-hover:scale-105"
                   />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-1.5 py-1 text-left text-[10px] text-white/90 truncate opacity-0 group-hover:opacity-100 transition-opacity">
                     {gif.title}

@@ -44,6 +44,9 @@ interface KlipyRawItem {
     mediumgif?: KlipyMediaVariant;
     tinygif?: KlipyMediaVariant;
     nanogif?: KlipyMediaVariant;
+    gifpreview?: KlipyMediaVariant;
+    tinygifpreview?: KlipyMediaVariant;
+    nanogifpreview?: KlipyMediaVariant;
     webp?: KlipyMediaVariant;
     mp4?: KlipyMediaVariant;
   };
@@ -121,6 +124,17 @@ export function normalizeKlipyItem(raw: unknown): KlipyGifDTO | null {
   const mp4 = pickVariant([file?.md?.mp4, file?.hd?.mp4, file?.sm?.mp4, mf?.mp4]);
   const mp4Url = mp4?.url ? safeHttpUrl(mp4.url) ?? undefined : undefined;
 
+  const poster = pickVariant([
+    file?.md?.jpg,
+    file?.hd?.jpg,
+    file?.sm?.jpg,
+    file?.xs?.jpg,
+    mf?.gifpreview,
+    mf?.tinygifpreview,
+    mf?.nanogifpreview,
+  ]);
+  const posterUrl = poster?.url ? safeHttpUrl(poster.url) ?? undefined : undefined;
+
   const slug = typeof item.slug === 'string' && item.slug.trim() ? item.slug.trim() : '';
   const id = item.id !== undefined && item.id !== null ? String(item.id) : slug || gifUrl;
   const title =
@@ -140,6 +154,7 @@ export function normalizeKlipyItem(raw: unknown): KlipyGifDTO | null {
     pageUrl,
     gifUrl,
     previewUrl,
+    posterUrl,
     mp4Url,
     width: typeof primary.width === 'number' && primary.width > 0 ? primary.width : undefined,
     height: typeof primary.height === 'number' && primary.height > 0 ? primary.height : undefined,
@@ -311,6 +326,9 @@ export class KlipyService {
 
     const { rawItems, hasNext } = extractItemsArray(payload);
     const items = rawItems.map(normalizeKlipyItem).filter((g): g is KlipyGifDTO => g !== null);
+    for (const gif of items) {
+      if (gif.slug) this.slugCache.set(gif.slug, gif);
+    }
     const result: KlipySearchResult = { items, hasNext };
     this.searchCache.set(cacheKey, result);
     return result;
@@ -341,6 +359,9 @@ export class KlipyService {
 
     const { rawItems, hasNext } = extractItemsArray(payload);
     const items = rawItems.map(normalizeKlipyItem).filter((g): g is KlipyGifDTO => g !== null);
+    for (const gif of items) {
+      if (gif.slug) this.slugCache.set(gif.slug, gif);
+    }
     const result: KlipySearchResult = { items, hasNext };
     this.searchCache.set(cacheKey, result);
     return result;

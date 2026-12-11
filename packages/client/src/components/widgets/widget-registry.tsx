@@ -16,7 +16,7 @@ import {
 import { api } from '@/lib/api';
 import { buildSelfViewer, resolveChannelPermissions } from '@/lib/channel-access';
 import { useGuildStore } from '@/stores/guild-store';
-import { CustomAudioPlayer, CustomVideoPlayer, PlatformEmbedPlayer } from '@/components/chat/media';
+import { CustomAudioPlayer, CustomVideoPlayer, GifPlayer, PlatformEmbedPlayer } from '@/components/chat/media';
 import { ModalBackdrop } from '@/components/modals/modal-backdrop';
 
 export interface WidgetRendererProps<W extends MessageWidget = MessageWidget> {
@@ -167,20 +167,22 @@ function LinkPreviewWidget({ messageId, widget }: WidgetRendererProps<LinkPrevie
 
   if (isGif) {
     const gifSrc = safeHttpUrl(widget.media?.streamUrl || widget.image?.url || widget.url);
+    const mp4Src = safeHttpUrl(widget.media?.mp4Url) ?? undefined;
+    const posterSrc = safeHttpUrl(widget.media?.posterUrl) ?? undefined;
     const externalHref = safeHttpUrl(widget.url);
     if (!gifSrc) return null;
 
     return (
       <div className="mt-1.5 inline-flex max-w-md min-w-0 flex-col">
         <div className="group relative inline-block overflow-hidden rounded-xl border border-[#232a3b] bg-[#080b11] shadow-md hover:border-cyan-500/40 transition-colors">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <GifPlayer
             src={gifSrc}
+            mp4Url={mp4Src}
+            posterUrl={posterSrc}
             alt={displayTitle || 'GIF'}
             width={widget.media?.width ?? widget.image?.width}
             height={widget.media?.height ?? widget.image?.height}
-            className="block max-h-72 w-auto max-w-full object-contain"
-            loading="lazy"
+            mediaClassName="block max-h-72 w-auto max-w-full object-contain"
           />
 
           {/* Subtle source badge on hover */}
@@ -391,6 +393,9 @@ function AttachmentWidget({ widget }: WidgetRendererProps<AttachmentWidgetPayloa
 
   // 3. Image Attachment (with lightbox)
   if (widget.isImage) {
+    const isAnimatedGif =
+      widget.mimeType.toLowerCase() === 'image/gif' || /\.gif(\?.*)?$/i.test(widget.filename);
+
     return (
       <div className="mt-2 w-full max-w-md min-w-0">
         <button
@@ -399,12 +404,20 @@ function AttachmentWidget({ widget }: WidgetRendererProps<AttachmentWidgetPayloa
           className="group relative flex w-full max-w-full flex-col overflow-hidden rounded-xl border border-[#232a3b] bg-[#0d1017] hover:border-indigo-500/50 transition-colors cursor-pointer text-left"
         >
           <div className="flex w-full items-center justify-center bg-[#080b11]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={widget.url}
-              alt={widget.filename}
-              className="max-h-72 w-auto max-w-full object-contain"
-            />
+            {isAnimatedGif ? (
+              <GifPlayer
+                src={widget.url}
+                alt={widget.filename}
+                mediaClassName="max-h-72 w-auto max-w-full object-contain"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={widget.url}
+                alt={widget.filename}
+                className="max-h-72 w-auto max-w-full object-contain"
+              />
+            )}
           </div>
           <div className="flex w-full items-center justify-between gap-3 border-t border-[#1e2433] bg-[#0d1017]/95 px-3 py-1.5 text-[11px] text-[#9aa3b5]">
             <span className="truncate font-medium text-white">{widget.filename}</span>

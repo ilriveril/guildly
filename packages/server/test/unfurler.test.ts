@@ -229,7 +229,11 @@ describe('OpenGraph & Media Detection', () => {
       slug: 'smoking-that',
       title: 'Smoking That',
       file: {
-        hd: { gif: { url: 'https://static.klipy.com/hd.gif', width: 498, height: 280 } },
+        hd: {
+          gif: { url: 'https://static.klipy.com/hd.gif', width: 498, height: 280 },
+          mp4: { url: 'https://static.klipy.com/hd.mp4', width: 498, height: 280 },
+          jpg: { url: 'https://static.klipy.com/hd.jpg', width: 498, height: 280 },
+        },
         sm: { webp: { url: 'https://static.klipy.com/sm.webp', width: 220, height: 124 } },
       },
     });
@@ -240,6 +244,8 @@ describe('OpenGraph & Media Detection', () => {
       pageUrl: 'https://klipy.com/gifs/smoking-that',
       gifUrl: 'https://static.klipy.com/hd.gif',
       previewUrl: 'https://static.klipy.com/sm.webp',
+      mp4Url: 'https://static.klipy.com/hd.mp4',
+      posterUrl: 'https://static.klipy.com/hd.jpg',
       width: 498,
       height: 280,
     });
@@ -251,6 +257,8 @@ describe('OpenGraph & Media Detection', () => {
       media_formats: {
         gif: { url: 'https://static.klipy.com/v2.gif', width: 400, height: 400 },
         tinygif: { url: 'https://static.klipy.com/v2-tiny.gif', width: 180, height: 180 },
+        gifpreview: { url: 'https://static.klipy.com/v2-still.png', width: 400, height: 400 },
+        mp4: { url: 'https://static.klipy.com/v2.mp4', width: 400, height: 400 },
       },
     });
     expect(v2).toMatchObject({
@@ -259,6 +267,8 @@ describe('OpenGraph & Media Detection', () => {
       title: 'Cat Vibing',
       gifUrl: 'https://static.klipy.com/v2.gif',
       previewUrl: 'https://static.klipy.com/v2-tiny.gif',
+      mp4Url: 'https://static.klipy.com/v2.mp4',
+      posterUrl: 'https://static.klipy.com/v2-still.png',
     });
   });
 

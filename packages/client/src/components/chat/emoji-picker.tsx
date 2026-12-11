@@ -391,22 +391,8 @@ export function EmojiPicker({
                 sectionRefs.current.custom = el;
               }}
             >
-              <div className="flex items-center justify-between mb-1.5 px-0.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6e778b]">
-                  Guild Custom ({customEmojis.length})
-                </span>
-                {canManageEmojis && onManageEmojis && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onManageEmojis();
-                    }}
-                    className="text-[10px] font-medium text-indigo-400 hover:text-indigo-300 cursor-pointer"
-                  >
-                    + Manage Emojis
-                  </button>
-                )}
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6e778b] mb-1.5 px-0.5">
+                Guild Custom ({customEmojis.length})
               </div>
               {customEmojis.length > 0 ? (
                 <div className="grid grid-cols-8 gap-1">

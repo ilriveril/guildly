@@ -281,7 +281,7 @@ All real-time communications multiplex across a single authenticated WebSocket c
 
 ### OpenGraph Link Unfurling & Rich Media
 - **SSRF Guarded Unfurler**: Asynchronously extracts OpenGraph, Twitter Card, and HTML meta tags from posted URLs using `ssrf-guard.ts` to prevent intranet exposure.
-- **Inline GIF Embeds & Klipy Search**: Direct `.gif` links, `.gif` OpenGraph images, and `klipy.com/gifs/<slug>` URLs (via `KlipyService`) resolve to `media.type = 'gif'` widgets that render inline without redundant URL text; an in-composer GIF picker (`gif-picker.tsx`) proxies trending and search queries through `/api/gifs/*`.
+- **Inline GIF Embeds & Klipy Search**: Direct `.gif` links, `.gif` OpenGraph images, and `klipy.com/gifs/<slug>` URLs (via `KlipyService`, with slug cache warming on search/trending) resolve to `media.type = 'gif'` widgets carrying optional `mp4Url` and static `posterUrl` fields that render inline via `GifPlayer` (`gif-player.tsx`), automatically pausing on window blur, hidden tabs, off-screen scroll, and `prefers-reduced-motion`; an in-composer GIF picker (`gif-picker.tsx`) proxies trending and search queries through `/api/gifs/*`.
 - **In-Chat Custom Players**: Video and audio attachments stream with HTTP `Range` (`206 Partial Content`) support and render using custom HTML5 player components with seek scrubbers, playback speed toggles, volume controls, and fullscreen options.
 
 ### Long-Term Semantic Memory Subsystem (`SemanticMemoryService`)

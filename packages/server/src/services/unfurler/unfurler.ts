@@ -266,6 +266,8 @@ export async function unfurlUrl(
           media: {
             type: 'gif',
             streamUrl: gif.gifUrl,
+            mp4Url: gif.mp4Url,
+            posterUrl: gif.posterUrl,
             thumbnail: gif.previewUrl,
             width: gif.width,
             height: gif.height,

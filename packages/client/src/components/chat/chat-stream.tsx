@@ -1450,10 +1450,12 @@ export function ChatStream({
   function handleSelectGif(gif: KlipyGifDTO) {
     if (!channel || !self || !canSend) return;
 
+    const gifLink = gif.slug ? gif.pageUrl : gif.gifUrl;
+
     // If the user is already typing a message or has pending attachments, append the GIF URL to the draft
     if (draft.trim().length > 0 || pendingAttachments.length > 0) {
       const separator = draft.endsWith(' ') || draft.endsWith('\n') || !draft ? '' : ' ';
-      const nextDraft = `${draft}${separator}${gif.gifUrl}`;
+      const nextDraft = `${draft}${separator}${gifLink}`;
       setDraft(nextDraft);
       setCursorPosition(nextDraft.length);
       requestAnimationFrame(() => composerRef.current?.focus());
@@ -1466,7 +1468,7 @@ export function ChatStream({
     const optimisticWidget: LinkPreviewWidgetPayload = {
       id: `optimistic-gif-${nonce}`,
       type: 'link-preview',
-      url: gif.gifUrl,
+      url: gifLink,
       domain: 'klipy.com',
       siteName: 'KLIPY',
       title: gif.title,
@@ -1478,6 +1480,8 @@ export function ChatStream({
       media: {
         type: 'gif',
         streamUrl: gif.gifUrl,
+        mp4Url: gif.mp4Url,
+        posterUrl: gif.posterUrl,
         thumbnail: gif.previewUrl,
         width: gif.width,
         height: gif.height,
@@ -1497,7 +1501,7 @@ export function ChatStream({
         avatarUrl: self.avatarUrl,
         isBot: false,
       },
-      content: gif.gifUrl,
+      content: gifLink,
       replyToId: replyingTo?.id ?? null,
       replyTo: replyingTo
         ? {
@@ -1516,7 +1520,7 @@ export function ChatStream({
 
     addOptimistic(optimistic);
     setReplyingTo(channel.id, null);
-    onSendMessage(channel.id, gif.gifUrl, nonce, replyingTo?.id ?? null);
+    onSendMessage(channel.id, gifLink, nonce, replyingTo?.id ?? null);
     soundFx.play('message');
     requestAnimationFrame(() => composerRef.current?.focus());
   }
