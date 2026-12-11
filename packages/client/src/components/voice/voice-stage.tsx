@@ -570,6 +570,65 @@ const NEXT_PIP_CORNER: Record<PipCorner, PipCorner> = {
   'top-right': 'bottom-right',
 };
 
+const PIP_WIDTH_STORAGE_KEY = 'guildly:voice-pip-width';
+const PIP_MIN_WIDTH = 220;
+const PIP_DEFAULT_WIDTH = 340;
+const PIP_MAX_WIDTH = 760;
+const PIP_QUALITY_UPGRADE_THRESHOLD = 400;
+const PIP_SIZE_PRESETS = [260, 340, 480, 640] as const;
+
+function clampPipWidth(width: number, maxWidth = PIP_MAX_WIDTH): number {
+  if (!Number.isFinite(width)) return PIP_DEFAULT_WIDTH;
+  const effectiveMax = Math.max(PIP_MIN_WIDTH, maxWidth);
+  return Math.round(Math.max(PIP_MIN_WIDTH, Math.min(effectiveMax, width)));
+}
+
+function loadStoredPipWidth(): number {
+  if (typeof window === 'undefined') return PIP_DEFAULT_WIDTH;
+  try {
+    const raw = window.localStorage.getItem(PIP_WIDTH_STORAGE_KEY);
+    if (!raw) return PIP_DEFAULT_WIDTH;
+    return clampPipWidth(Number(raw));
+  } catch {
+    return PIP_DEFAULT_WIDTH;
+  }
+}
+
+function saveStoredPipWidth(width: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PIP_WIDTH_STORAGE_KEY, String(clampPipWidth(width)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const PIP_RESIZE_HANDLE_CONFIG: Record<
+  PipCorner,
+  { posClass: string; cursorClass: string; gripRotateClass: string }
+> = {
+  'bottom-right': {
+    posClass: 'top-0 left-0',
+    cursorClass: 'cursor-nwse-resize',
+    gripRotateClass: 'rotate-0',
+  },
+  'bottom-left': {
+    posClass: 'top-0 right-0',
+    cursorClass: 'cursor-nesw-resize',
+    gripRotateClass: 'rotate-90',
+  },
+  'top-right': {
+    posClass: 'bottom-0 left-0',
+    cursorClass: 'cursor-nesw-resize',
+    gripRotateClass: '-rotate-90',
+  },
+  'top-left': {
+    posClass: 'bottom-0 right-0',
+    cursorClass: 'cursor-nwse-resize',
+    gripRotateClass: 'rotate-180',
+  },
+};
+
 export function VoiceStage({ channelId }: { channelId: string }) {
   const channels = useGuildStore((s) => s.channels);
   const voiceStates = useGuildStore((s) => s.voiceStates);
@@ -656,10 +715,20 @@ export function VoiceStage({ channelId }: { channelId: string }) {
   const [pipCorner, setPipCorner] = useState<PipCorner>('bottom-right');
   const [pipHidden, setPipHidden] = useState(false);
   const [pipSwapped, setPipSwapped] = useState(false);
+  const [pipWidth, setPipWidth] = useState<number>(loadStoredPipWidth);
+  const pipWidthRef = useRef<number>(pipWidth);
+  const [isResizingPip, setIsResizingPip] = useState(false);
   const [pipDragOffset, setPipDragOffset] = useState<{ x: number; y: number } | null>(null);
   const pipDragStartRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(
     null,
   );
+  const pipResizeStartRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startWidth: number;
+    maxWidth: number;
+  } | null>(null);
   const pipCardRef = useRef<HTMLDivElement | null>(null);
 
   const recentTriggers = useSoundboardStore((s) => s.recentTriggers);
@@ -880,7 +949,11 @@ export function VoiceStage({ channelId }: { channelId: string }) {
           stageFeedRoles[item.key] = { role: 'spotlight', gridCount: 1 };
         } else if (isFullscreen) {
           if (item.key === pipKey) {
-            stageFeedRoles[item.key] = { role: pipHidden ? 'hidden' : 'pip', gridCount: 1 };
+            stageFeedRoles[item.key] = pipHidden
+              ? { role: 'hidden', gridCount: 1 }
+              : pipWidth >= PIP_QUALITY_UPGRADE_THRESHOLD
+                ? { role: 'grid', gridCount: 4 }
+                : { role: 'pip', gridCount: 1 };
           } else {
             stageFeedRoles[item.key] = { role: 'hidden', gridCount: 1 };
           }
@@ -932,6 +1005,8 @@ export function VoiceStage({ channelId }: { channelId: string }) {
       if (!isFs) {
         setPipSwapped(false);
         setPipDragOffset(null);
+        pipResizeStartRef.current = null;
+        setIsResizingPip(false);
       }
     }
     document.addEventListener('fullscreenchange', onFsChange);
@@ -988,6 +1063,8 @@ export function VoiceStage({ channelId }: { channelId: string }) {
       setIsFullscreen(false);
       setPipSwapped(false);
       setPipDragOffset(null);
+      pipResizeStartRef.current = null;
+      setIsResizingPip(false);
     }
   }, [isFullscreen]);
 
@@ -1019,9 +1096,20 @@ export function VoiceStage({ channelId }: { channelId: string }) {
     }, 2500);
   };
 
+  const getMaxPipWidth = () => {
+    const rect = spotlightContainerRef.current?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      const byWidth = Math.floor(rect.width * 0.6);
+      const byHeight = Math.floor(Math.max(120, rect.height - 160) * (16 / 9) * 0.72);
+      return Math.max(PIP_MIN_WIDTH, Math.min(PIP_MAX_WIDTH, byWidth, byHeight));
+    }
+    return PIP_MAX_WIDTH;
+  };
+
   // Drag & 4-corner snapping handlers for Full Screen PiP
   const handlePipPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
+    if ((e.target as HTMLElement).closest('button, [data-pip-resize="true"]')) return;
+    if (pipResizeStartRef.current) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     pipDragStartRef.current = {
@@ -1065,6 +1153,65 @@ export function VoiceStage({ channelId }: { channelId: string }) {
       setPipCorner(nextCorner);
     }
     setPipDragOffset(null);
+  };
+
+  const handlePipResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const startWidth = pipCardRef.current?.getBoundingClientRect().width ?? pipWidthRef.current;
+    const maxWidth = getMaxPipWidth();
+    pipResizeStartRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startWidth,
+      maxWidth,
+    };
+    setIsResizingPip(true);
+  };
+
+  const handlePipResizePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const resize = pipResizeStartRef.current;
+    if (!resize || resize.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const isRightAnchored = pipCorner === 'bottom-right' || pipCorner === 'top-right';
+    const isBottomAnchored = pipCorner === 'bottom-right' || pipCorner === 'bottom-left';
+    const dx = isRightAnchored ? resize.startX - e.clientX : e.clientX - resize.startX;
+    const dy = isBottomAnchored ? resize.startY - e.clientY : e.clientY - resize.startY;
+    const dyAsWidth = dy * (16 / 9);
+    const delta = Math.abs(dx) >= Math.abs(dyAsWidth) ? dx : dyAsWidth;
+    const nextWidth = clampPipWidth(resize.startWidth + delta, resize.maxWidth);
+    pipWidthRef.current = nextWidth;
+    setPipWidth(nextWidth);
+  };
+
+  const handlePipResizePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const resize = pipResizeStartRef.current;
+    if (!resize || resize.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    pipResizeStartRef.current = null;
+    setIsResizingPip(false);
+    saveStoredPipWidth(pipWidthRef.current);
+  };
+
+  const handleCyclePipSize = () => {
+    const maxWidth = getMaxPipWidth();
+    const presets = Array.from(
+      new Set(PIP_SIZE_PRESETS.map((preset) => clampPipWidth(preset, maxWidth))),
+    ).sort((a, b) => a - b);
+    const current = pipWidthRef.current;
+    const next = presets.find((preset) => preset > current + 12) ?? presets[0] ?? PIP_DEFAULT_WIDTH;
+    pipWidthRef.current = next;
+    setPipWidth(next);
+    saveStoredPipWidth(next);
+  };
+
+  const handleResetPipWidth = () => {
+    const next = clampPipWidth(PIP_DEFAULT_WIDTH, getMaxPipWidth());
+    pipWidthRef.current = next;
+    setPipWidth(next);
+    saveStoredPipWidth(next);
   };
 
   const handleSelectFeedToSpotlight = (item: StageFeedItem, closeWhiteboard = false) => {
@@ -1782,18 +1929,23 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                     onPointerMove={handlePipPointerMove}
                     onPointerUp={handlePipPointerUp}
                     onPointerCancel={handlePipPointerUp}
-                    style={
-                      pipDragOffset
+                    style={{
+                      width: `${pipWidth}px`,
+                      minWidth: `${PIP_MIN_WIDTH}px`,
+                      maxWidth: 'min(760px, calc(100% - 2rem), calc((100dvh - 10rem) * 1.7778))',
+                      ...(pipDragOffset
                         ? {
                             transform: `translate3d(${pipDragOffset.x}px, ${pipDragOffset.y}px, 0)`,
                           }
-                        : undefined
-                    }
+                        : {}),
+                    }}
                     title="Drag to move corner"
-                    className={`group/pip absolute z-20 w-56 sm:w-64 aspect-video rounded-2xl border border-white/25 bg-[#0b0d12]/95 overflow-hidden shadow-2xl select-none touch-none ${
+                    className={`group/pip absolute z-20 aspect-video rounded-2xl border border-white/25 bg-[#0b0d12]/95 overflow-hidden shadow-2xl select-none touch-none ${
                       pipDragOffset
                         ? 'cursor-grabbing ring-2 ring-indigo-400'
-                        : 'cursor-grab transition-all duration-200'
+                        : isResizingPip
+                          ? 'ring-2 ring-cyan-400'
+                          : 'cursor-grab transition-all duration-200'
                     } ${pipCornerClasses[pipCorner]}`}
                   >
                     <MediaVideo
@@ -1806,8 +1958,74 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/40 pointer-events-none" />
 
-                    {/* PiP Top-Right Quick Actions */}
-                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover/pip:opacity-100 transition-opacity">
+                    {/* Inward-corner Resize Handle */}
+                    <div
+                      data-pip-resize="true"
+                      role="separator"
+                      aria-label="Resize Picture-in-Picture"
+                      title="Drag to resize PiP (double-click to reset)"
+                      onPointerDown={handlePipResizePointerDown}
+                      onPointerMove={handlePipResizePointerMove}
+                      onPointerUp={handlePipResizePointerUp}
+                      onPointerCancel={handlePipResizePointerUp}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        handleResetPipWidth();
+                      }}
+                      className={`absolute ${PIP_RESIZE_HANDLE_CONFIG[pipCorner].posClass} ${PIP_RESIZE_HANDLE_CONFIG[pipCorner].cursorClass} h-8 w-8 flex items-center justify-center z-20 touch-none text-white/75 hover:text-cyan-300 ${
+                        isResizingPip
+                          ? 'opacity-100 text-cyan-300'
+                          : 'opacity-60 group-hover/pip:opacity-100'
+                      } transition-opacity`}
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        className={`h-3.5 w-3.5 ${PIP_RESIZE_HANDLE_CONFIG[pipCorner].gripRotateClass}`}
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M3.5 11.5V4.5C3.5 3.94772 3.94772 3.5 4.5 3.5H11.5"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M7 11.5V7.5C7 7.22386 7.22386 7 7.5 7H11.5"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          opacity="0.7"
+                        />
+                      </svg>
+                    </div>
+
+                    {/* Dimension feedback pill while drag-resizing */}
+                    {isResizingPip && (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-20">
+                        <span className="rounded-lg bg-black/85 border border-cyan-400/50 px-2.5 py-1 text-[11px] font-mono font-semibold text-cyan-200 shadow-lg">
+                          {Math.round(pipWidth)} × {Math.round((pipWidth * 9) / 16)}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* PiP Top Quick Actions */}
+                    <div
+                      className={`absolute top-1.5 ${
+                        pipCorner === 'bottom-left' ? 'left-1.5' : 'right-1.5'
+                      } z-20 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover/pip:opacity-100 transition-opacity`}
+                    >
+                      <button
+                        type="button"
+                        title="Cycle PiP Size (S / M / L / XL)"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCyclePipSize();
+                        }}
+                        className="h-6 px-1.5 rounded-lg bg-black/80 hover:bg-cyan-600 text-white text-[11px] font-semibold border border-white/15 cursor-pointer"
+                      >
+                        ⤢
+                      </button>
                       <button
                         type="button"
                         title="Swap Main & PiP Feeds"
@@ -1844,7 +2062,15 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                     </div>
 
                     {/* PiP Bottom Label */}
-                    <div className="absolute bottom-1.5 left-2 right-2 flex items-center justify-between text-[10px] text-white pointer-events-none">
+                    <div
+                      className={`absolute bottom-1.5 ${
+                        pipCorner === 'top-right'
+                          ? 'left-9 right-2'
+                          : pipCorner === 'top-left'
+                            ? 'left-2 right-9'
+                            : 'left-2 right-2'
+                      } flex items-center justify-between text-[10px] text-white pointer-events-none`}
+                    >
                       <span className="truncate font-medium">
                         {effectivePipKind === 'camera' ? '📹' : '🖥️'}{' '}
                         {activeSpotlightItem.displayName}
