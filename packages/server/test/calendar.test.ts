@@ -1,3 +1,5 @@
+import Fastify from 'fastify';
+import cookie from '@fastify/cookie';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_INITIATE_PERMISSIONS,
@@ -5,6 +7,7 @@ import {
   Permissions,
   createCalendarEventSchema,
   hasPermission,
+  serializePermissions,
   updateCalendarEventSchema,
   type ChannelDTO,
 } from '@guildly/shared';
@@ -14,6 +17,8 @@ import {
   type CalendarEventWithRelations,
 } from '../src/services/calendar-recurrence';
 import { calendarEventsTool } from '../src/extensions/ai-tools/calendar-events.tool';
+import { calendarRoutes } from '../src/http/routes/calendar';
+import { HttpError } from '../src/http/auth';
 import type { AppContext } from '../src/context';
 
 function makeEvent(
@@ -430,5 +435,178 @@ describe('calendar_events AI bot tool', () => {
     expect(result).toBeTruthy();
     expect(result).toContain('Mythic Raid');
     expect(result).not.toContain('Sci-Fi Marathon');
+  });
+});
+
+describe('Calendar route MANAGE_CALENDAR permission enforcement', () => {
+  const CHANNEL_ID = '00000000-0000-4000-8000-000000000501';
+  const EVENT_ID = '00000000-0000-4000-8000-000000000601';
+  const USER_ACTOR = '00000000-0000-4000-8000-000000000701';
+  const USER_OTHER = '00000000-0000-4000-8000-000000000702';
+  const ROLE_DEFAULT = '00000000-0000-4000-8000-000000000801';
+  const ROLE_MOD = '00000000-0000-4000-8000-000000000802';
+
+  async function buildCalendarTestApp(opts: {
+    permissions: bigint;
+    roleIds?: string[];
+    overwrites?: ChannelDTO['permissionOverwrites'];
+    eventCreatorId?: string;
+  }) {
+    const channel: ChannelDTO = {
+      id: CHANNEL_ID,
+      categoryId: null,
+      name: 'events',
+      topic: null,
+      type: 'CALENDAR',
+      position: 0,
+      isPrivate: false,
+      allowAiAgents: true,
+      participantIds: [],
+      managerUserIds: [],
+      permissionOverwrites: opts.overwrites ?? [],
+    };
+
+    const existingEvent = makeEvent({
+      id: EVENT_ID,
+      channelId: CHANNEL_ID,
+      creatorId: opts.eventCreatorId ?? USER_OTHER,
+    });
+
+    const ctx = {
+      sessions: {
+        resolve: vi.fn().mockResolvedValue({
+          user: { id: USER_ACTOR, username: 'actor', displayName: 'Actor' },
+          sessionId: 'sess-1',
+        }),
+      },
+      guild: {
+        getMemberContext: vi.fn().mockResolvedValue({
+          userId: USER_ACTOR,
+          memberId: 'mem-1',
+          roleIds: opts.roleIds ?? [ROLE_DEFAULT],
+          defaultRoleId: ROLE_DEFAULT,
+          permissions: opts.permissions,
+        }),
+        getChannelDTO: vi.fn().mockResolvedValue(channel),
+        channelAudience: vi.fn().mockReturnValue({ type: 'all' }),
+      },
+      bus: { publish: vi.fn().mockResolvedValue(undefined) },
+      prisma: {
+        calendarEvent: {
+          create: vi.fn().mockResolvedValue(existingEvent),
+          findFirst: vi.fn().mockResolvedValue(existingEvent),
+          update: vi.fn().mockResolvedValue(existingEvent),
+          delete: vi.fn().mockResolvedValue(existingEvent),
+        },
+      },
+    } as unknown as AppContext;
+
+    const app = Fastify();
+    await app.register(cookie);
+    app.setErrorHandler((err, _req, reply) => {
+      if (err instanceof HttpError) {
+        return reply.code(err.statusCode).send({ error: err.message });
+      }
+      return reply.code(500).send({ error: err instanceof Error ? err.message : String(err) });
+    });
+    await calendarRoutes(app, ctx);
+    return app;
+  }
+
+  it('blocks creating, editing, and deleting when MANAGE_CALENDAR is missing even if MANAGE_CHANNELS is granted', async () => {
+    const app = await buildCalendarTestApp({
+      permissions: Permissions.VIEW_CHANNEL | Permissions.MANAGE_CHANNELS,
+      eventCreatorId: USER_ACTOR,
+    });
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: `/api/channels/${CHANNEL_ID}/calendar/events`,
+      payload: {
+        title: 'Blocked Event',
+        startAt: '2026-06-01T18:00:00.000Z',
+        endAt: '2026-06-01T19:00:00.000Z',
+      },
+    });
+    expect(createRes.statusCode).toBe(403);
+
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/channels/${CHANNEL_ID}/calendar/events/${EVENT_ID}`,
+      payload: { scope: 'series', title: 'Blocked Edit' },
+    });
+    expect(patchRes.statusCode).toBe(403);
+
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/channels/${CHANNEL_ID}/calendar/events/${EVENT_ID}?scope=series`,
+    });
+    expect(delRes.statusCode).toBe(403);
+
+    await app.close();
+  });
+
+  it('blocks a Moderator when MANAGE_CALENDAR is explicitly denied via channel overwrite', async () => {
+    const app = await buildCalendarTestApp({
+      permissions: Permissions.VIEW_CHANNEL | Permissions.MANAGE_CHANNELS | Permissions.MANAGE_CALENDAR,
+      roleIds: [ROLE_DEFAULT, ROLE_MOD],
+      overwrites: [
+        {
+          targetType: 'ROLE',
+          targetId: ROLE_MOD,
+          allow: '0',
+          deny: serializePermissions(Permissions.MANAGE_CALENDAR),
+        },
+      ],
+      eventCreatorId: USER_OTHER,
+    });
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: `/api/channels/${CHANNEL_ID}/calendar/events`,
+      payload: {
+        title: 'Denied Mod Event',
+        startAt: '2026-06-01T18:00:00.000Z',
+        endAt: '2026-06-01T19:00:00.000Z',
+      },
+    });
+    expect(createRes.statusCode).toBe(403);
+
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/channels/${CHANNEL_ID}/calendar/events/${EVENT_ID}`,
+      payload: { scope: 'series', title: 'Denied Mod Edit' },
+    });
+    expect(patchRes.statusCode).toBe(403);
+
+    await app.close();
+  });
+
+  it('allows a Moderator with both MANAGE_CHANNELS and MANAGE_CALENDAR to create and edit any event', async () => {
+    const app = await buildCalendarTestApp({
+      permissions: Permissions.VIEW_CHANNEL | Permissions.MANAGE_CHANNELS | Permissions.MANAGE_CALENDAR,
+      roleIds: [ROLE_DEFAULT, ROLE_MOD],
+      eventCreatorId: USER_OTHER,
+    });
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: `/api/channels/${CHANNEL_ID}/calendar/events`,
+      payload: {
+        title: 'Mod Event',
+        startAt: '2026-06-01T18:00:00.000Z',
+        endAt: '2026-06-01T19:00:00.000Z',
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/channels/${CHANNEL_ID}/calendar/events/${EVENT_ID}`,
+      payload: { scope: 'series', title: 'Mod Edit' },
+    });
+    expect(patchRes.statusCode).toBe(200);
+
+    await app.close();
   });
 });

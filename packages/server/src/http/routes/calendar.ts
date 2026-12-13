@@ -41,11 +41,10 @@ function canEditOrDeleteEvent(
   userId: string,
   creatorId: string,
 ): boolean {
-  if (canManageAnyEvent(guildPermissions, channel, userId)) return true;
-  return (
-    creatorId === userId &&
-    hasChannelPermission(guildPermissions, channel, Permissions.MANAGE_CALENDAR, viewer)
-  );
+  if (!hasChannelPermission(guildPermissions, channel, Permissions.MANAGE_CALENDAR, viewer)) {
+    return false;
+  }
+  return creatorId === userId || canManageAnyEvent(guildPermissions, channel, userId);
 }
 
 export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -142,14 +141,12 @@ export async function calendarRoutes(app: FastifyInstance, ctx: AppContext) {
       };
       const channel = await loadCalendarChannel(channelId, req.auth!.member.permissions, viewer);
 
-      const allowed =
-        canManageAnyEvent(req.auth!.member.permissions, channel, userId) ||
-        hasChannelPermission(
-          req.auth!.member.permissions,
-          channel,
-          Permissions.MANAGE_CALENDAR,
-          viewer,
-        );
+      const allowed = hasChannelPermission(
+        req.auth!.member.permissions,
+        channel,
+        Permissions.MANAGE_CALENDAR,
+        viewer,
+      );
       if (!allowed) {
         throw new HttpError(403, 'Missing MANAGE_CALENDAR permission');
       }

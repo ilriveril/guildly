@@ -90,18 +90,16 @@ export function CalendarWorkspace({ channelId }: { channelId: string }) {
 
   const canCreateEvents = useMemo(() => {
     if (!channel) return false;
-    return (
-      canManageAny ||
-      hasChannelPermission(permissions, channel, Permissions.MANAGE_CALENDAR, viewer)
-    );
-  }, [channel, canManageAny, permissions, viewer]);
+    return hasChannelPermission(permissions, channel, Permissions.MANAGE_CALENDAR, viewer);
+  }, [channel, permissions, viewer]);
 
   const canEditEvent = useCallback(
     (ev: CalendarEventOccurrenceDTO) => {
+      if (!canCreateEvents) return false;
       if (canManageAny) return true;
-      return Boolean(self && ev.creatorId === self.id && canCreateEvents);
+      return Boolean(self && ev.creatorId === self.id);
     },
-    [canManageAny, self, canCreateEvents],
+    [canCreateEvents, canManageAny, self],
   );
 
   const [viewMode, setViewMode] = useState<CalendarViewMode>('month');

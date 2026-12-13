@@ -144,15 +144,97 @@ Host a full Guildly server directly from any Windows x64 PC with **zero installs
 3. The TUI automatically initializes Embedded PostgreSQL, starts the server & web app, opens a **Cloudflare Quick Tunnel** (`https://*.trycloudflare.com`), and copies your public share link to the clipboard.
    - Press **`[T]`** anytime inside the launcher to connect a persistent **Cloudflare Named Tunnel Token** + custom domain.
 
-### Option B: Docker Compose (Includes PostgreSQL)
+### Option B: Docker Compose (Fresh / Blank Database)
 
-Guildly packages both the Fastify API/Gateway and Next.js Standalone behind an internal front-door reverse proxy on port `3000`:
+Guildly packages the Fastify API/WebSocket Gateway and Next.js Standalone app behind a single front-door reverse proxy on port `3000`. The included [`docker-compose.yml`](./docker-compose.yml) pairs it with a fresh `postgres:16-alpine` container and **automatically initializes a completely blank database on first boot**—no manual SQL scripts, `prisma db push`, or PostgreSQL extensions (`pgvector`, etc.) are required.
+
+#### 1. Prerequisites
+- **Docker Engine** and **Docker Compose v2** (`docker compose`).
+
+#### 2. Create `.env`
+Clone the repository (or download [`docker-compose.yml`](./docker-compose.yml) into an empty directory) and create a `.env` file alongside it:
 
 ```bash
-cp .env.example .env
-# Edit .env (or environment variables) to set GUILDLY_SECRET, POSTGRES_PASSWORD, and ALLOWED_ORIGINS
+# Generate a 32+ character master secret (pick either command):
+openssl rand -base64 48
+# or:
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Create `.env` with the required Docker variables:
+
+```dotenv
+# Required: PostgreSQL credentials for the bundled blank database
+POSTGRES_USER=guildly_user
+POSTGRES_PASSWORD=replace-with-a-strong-db-password
+POSTGRES_DB=guildly_db
+
+# Required: 32+ character master secret (HKDF key derivation & AES-256-GCM vault)
+GUILDLY_SECRET=replace-with-your-generated-48-byte-secret
+
+# Allowed browser origins (comma-separated). Add your domain or LAN IP if not using localhost.
+ALLOWED_ORIGINS=http://localhost:3000,localhost:3000
+# Public URL used when generating invite links
+PUBLIC_URL=http://localhost:3000
+
+# Optional
+PORT=3000
+TZ=UTC
+```
+
+> **Important:** Back up your `GUILDLY_SECRET` safely. It encrypts TOTP 2FA secrets, bot API keys, and instance-sealed backups at rest.
+
+#### 3. Start the Stack
+Start PostgreSQL and Guildly using the prebuilt image from GitHub Container Registry (`ghcr.io/ilriveril/guildly:latest`):
+
+```bash
 docker compose up -d
 ```
+
+*(If you cloned the repository and want to build the image locally from source instead, run `docker compose up -d --build`.)*
+
+You can follow the first-boot database initialization in the logs:
+
+```bash
+docker compose logs -f guildly
+```
+
+**What happens automatically on a blank database:**
+1. `guildly-postgres` boots an empty PostgreSQL 16 database and passes its `pg_isready` health check.
+2. On container startup, `scripts/start-unified.mjs` automatically runs `prisma migrate deploy` to create all tables and apply every migration.
+3. On first boot, the server automatically seeds the default guild, built-in roles (`Admin`, `Moderator`, `Member`, `Initiate`, `AI Agent`), starter channels (`#general`, `#announcements`, `#ai-sandbox`, `#project-board`, Voice Stage), the `@guildly-ai` bot, VAPID Web Push keys, and the pure PL/pgSQL semantic-memory functions.
+
+Look for `Database migrations are up to date.` and `Unified production container listening on http://0.0.0.0:3000` in the logs.
+
+#### 4. First-Run Setup
+Open **`http://localhost:3000`** (or your configured `PUBLIC_URL`):
+- **Starting fresh:** Register the first account — it is automatically promoted to **Instance Owner & Administrator**. Subsequent registrations require an invite link unless `REGISTRATION=open` is set.
+- **Migrating from another instance:** Click **"Restore from Backup"** on the initial `/register` screen to upload an encrypted `.guildly` archive directly into the blank database without creating a throwaway account.
+
+#### Using an External Blank PostgreSQL Database (Optional)
+If you prefer connecting to an existing PostgreSQL server instead of the bundled `postgres` container:
+1. Create a blank database and user (no superuser privileges or extensions like `pgvector` are needed):
+   ```sql
+   CREATE USER guildly_user WITH PASSWORD 'replace-with-a-strong-db-password';
+   CREATE DATABASE guildly_db OWNER guildly_user;
+   ```
+2. Remove the `postgres` service and `depends_on` block from `docker-compose.yml` and set `DATABASE_URL` to your external server:
+   ```dotenv
+   DATABASE_URL=postgresql://guildly_user:replace-with-a-strong-db-password@your-postgres-host:5432/guildly_db?schema=public
+   ```
+3. Start the `guildly` container — it will run `prisma migrate deploy` and seed the empty database automatically on first boot.
+
+#### Persistent Volumes, Updating & Reverse Proxy Notes
+- **Volumes:** `docker-compose.yml` persists data across container recreations using four named volumes:
+  - `guildly_pgdata` (`/var/lib/postgresql/data`) — PostgreSQL database
+  - `guildly_uploads` (`/app/.data/uploads`) — chat attachments, avatars, banners, custom emojis, soundboard clips, and `guild-limits.json`
+  - `guildly_backups` (`/app/.data/backups`) — rolling Vault snapshots
+  - `guildly_music` (`/music`) — local audio tracks for the Voice Stage Music Player (you can swap this for a host bind mount such as `/path/to/music:/music:ro`)
+- **Updating:** Pull the latest image and recreate the container; any new database migrations apply automatically on startup:
+  ```bash
+  docker compose pull && docker compose up -d
+  ```
+- **Reverse Proxy (Caddy / Nginx / Nginx Proxy Manager):** Proxy both HTTP and WebSocket (`Upgrade` / `Connection` headers) traffic to port `3000`, set `ALLOWED_ORIGINS` and `PUBLIC_URL` to your `https://` domain (e.g. `https://guildly.example.com`), and enable WebSockets support on your proxy host.
 
 ### Key Environment Variables
 

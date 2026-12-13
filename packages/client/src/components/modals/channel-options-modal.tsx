@@ -345,9 +345,14 @@ export function ChannelOptionsModal({
   function applyReadOnlyPreset() {
     if (!defaultRole) return;
     const modRole = overwriteRoles.find((r) => r.name === 'Moderator');
+    const presetBits = [
+      Permissions.SEND_MESSAGES,
+      Permissions.MANAGE_CANVAS,
+      Permissions.MANAGE_CALENDAR,
+    ];
     if (isDefaultRoleReadOnly) {
       // Remove the read-only deny bits from Initiate
-      for (const bit of [Permissions.SEND_MESSAGES, Permissions.MANAGE_CANVAS]) {
+      for (const bit of presetBits) {
         if ((readOnlyPresetBits & bit) !== 0n) {
           setTargetBit({ targetType: 'ROLE', targetId: defaultRole.id }, bit, 'inherit');
           if (modRole) {
@@ -357,7 +362,7 @@ export function ChannelOptionsModal({
       }
       return;
     }
-    for (const bit of [Permissions.SEND_MESSAGES, Permissions.MANAGE_CANVAS]) {
+    for (const bit of presetBits) {
       if ((readOnlyPresetBits & bit) !== 0n) {
         setTargetBit({ targetType: 'ROLE', targetId: defaultRole.id }, bit, 'deny');
         if (modRole) {
