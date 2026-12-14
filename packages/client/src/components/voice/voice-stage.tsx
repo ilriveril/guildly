@@ -47,6 +47,8 @@ import { SoundboardDrawer } from './soundboard-drawer';
 import { CameraEffectsPopover } from './camera-effects-popover';
 import { ScreenShareQualityPopover } from './screen-share-quality-popover';
 import { AudioDevicesPopover } from './audio-devices-panel';
+import { StreamStatsBadge } from './stream-stats-overlay';
+import { formatBitrate, formatResolutionShort } from '@/lib/stream-stats';
 import { useSoundboardStore } from '@/stores/soundboard-store';
 import { useCameraEffectsStore } from '@/stores/camera-effects-store';
 
@@ -664,6 +666,9 @@ export function VoiceStage({ channelId }: { channelId: string }) {
   const setReceiveQualityMode = useVoiceMediaStore((s) => s.setReceiveQualityMode);
   const browserSaveData = useVoiceMediaStore((s) => s.browserSaveData);
   const requestedFeedTiers = useVoiceMediaStore((s) => s.requestedFeedTiers);
+  const showStreamStats = useVoiceMediaStore((s) => s.showStreamStats);
+  const toggleShowStreamStats = useVoiceMediaStore((s) => s.toggleShowStreamStats);
+  const streamStats = useVoiceMediaStore((s) => s.streamStats);
   const peerVolumes = useVoiceMediaStore((s) => s.peerVolumes);
   const peerScreenVolumes = useVoiceMediaStore((s) => s.peerScreenVolumes);
   const whiteboardOpen = useVoiceMediaStore((s) => s.whiteboardOpen);
@@ -844,6 +849,11 @@ export function VoiceStage({ channelId }: { channelId: string }) {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
+  }, [isStreamsMenuVisible]);
+
+  useEffect(() => {
+    if (!isStreamsMenuVisible) return;
+    return voiceController.acquireStatsPolling();
   }, [isStreamsMenuVisible]);
 
   // Resolve active spotlight item:
@@ -1543,6 +1553,24 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                   {liveMediaItems.length}/{maxConcurrentStreams} live
                 </span>
 
+                <button
+                  type="button"
+                  onClick={toggleShowStreamStats}
+                  aria-pressed={showStreamStats}
+                  title={
+                    showStreamStats
+                      ? 'Hide live stream bitrate & quality stats overlay'
+                      : 'Show live stream bitrate, resolution, FPS & diagnostics on video feeds'
+                  }
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    showStreamStats
+                      ? 'border-cyan-400/70 bg-cyan-500/25 text-white'
+                      : 'border-cyan-500/25 bg-[#0e1826]/85 hover:bg-cyan-950/40 text-[#c2c9d6] hover:text-white'
+                  }`}
+                >
+                  <span>📊 Stats</span>
+                </button>
+
                 {/* Streams Selector Popover */}
                 <div ref={streamsMenuRef} className="relative">
                   <button
@@ -1663,9 +1691,32 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                                     {item.displayName}
                                     {item.isMe ? ' (You)' : ''}
                                   </div>
-                                  <div className="text-[10px] text-[#8b95a7]">
-                                    {isScreen ? 'Screen Share' : 'Camera'}
-                                    {item.isMe ? ' · Local Preview' : ''}
+                                  <div className="text-[10px] text-[#8b95a7] flex items-center gap-1.5 flex-wrap">
+                                    <span>
+                                      {isScreen ? 'Screen Share' : 'Camera'}
+                                      {item.isMe ? ' · Local Preview' : ''}
+                                    </span>
+                                    {(() => {
+                                      const st = streamStats[item.key];
+                                      if (!st) return null;
+                                      const res = formatResolutionShort(st.width, st.height);
+                                      if (st.direction === 'outbound' && st.peers.length === 0) {
+                                        return (
+                                          <span className="font-mono text-cyan-300/80">
+                                            · 0 viewers
+                                          </span>
+                                        );
+                                      }
+                                      if (st.bitrateBps === null) return null;
+                                      return (
+                                        <span className="font-mono text-cyan-300">
+                                          · {st.direction === 'outbound' ? '↑' : '↓'}
+                                          {formatBitrate(st.bitrateBps)}
+                                          {res ? ` ${res}` : ''}
+                                          {st.fps !== null ? `${st.fps}` : ''}
+                                        </span>
+                                      );
+                                    })()}
                                   </div>
                                 </div>
                               </div>
@@ -1877,25 +1928,54 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                     isFullscreen && !showFsOverlay ? 'opacity-0' : 'opacity-100'
                   }`}
                 >
-                  {/* Streamer Badge */}
-                  <div className="pointer-events-auto flex items-center gap-2 rounded-xl bg-black/75 backdrop-blur-md px-3 py-1.5 text-xs text-white border border-white/10 shadow-lg">
-                    <span className="font-semibold">
-                      {effectiveMainKind === 'screen' ? '🖥️' : '📹'}
-                    </span>
-                    <span className="font-medium text-white truncate max-w-[200px]">
-                      {activeSpotlightItem.displayName}
-                      {activeSpotlightItem.isMe ? ' (You)' : ''}
-                      {effectiveMainKind === 'screen' ? ' · Screen' : ' · Camera'}
-                    </span>
-                    <span className="text-[#8b95a7]">·</span>
-                    <span className="inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      LIVE
-                    </span>
+                  {/* Streamer Badge + Live Bitrate Stats */}
+                  <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 rounded-xl bg-black/75 backdrop-blur-md px-3 py-1.5 text-xs text-white border border-white/10 shadow-lg">
+                      <span className="font-semibold">
+                        {effectiveMainKind === 'screen' ? '🖥️' : '📹'}
+                      </span>
+                      <span className="font-medium text-white truncate max-w-[200px]">
+                        {activeSpotlightItem.displayName}
+                        {activeSpotlightItem.isMe ? ' (You)' : ''}
+                        {effectiveMainKind === 'screen' ? ' · Screen' : ' · Camera'}
+                      </span>
+                      <span className="text-[#8b95a7]">·</span>
+                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        LIVE
+                      </span>
+                    </div>
+
+                    {showStreamStats && (
+                      <StreamStatsBadge
+                        feedKey={`${activeSpotlightItem.userId}:${effectiveMainKind}`}
+                        displayName={activeSpotlightItem.displayName}
+                        kind={effectiveMainKind}
+                        isMe={activeSpotlightItem.isMe}
+                        align="left"
+                      />
+                    )}
                   </div>
 
-                  {/* Right Overlay Controls: Hide Preview / Stop Watching / Fullscreen */}
+                  {/* Right Overlay Controls: Stats / Hide Preview / Stop Watching / Fullscreen */}
                   <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleShowStreamStats}
+                      aria-pressed={showStreamStats}
+                      title={
+                        showStreamStats
+                          ? 'Hide live stream bitrate & quality stats'
+                          : 'Show live stream bitrate & quality stats'
+                      }
+                      className={`rounded-xl backdrop-blur-md px-3 py-1.5 text-xs font-medium border shadow-xl transition-all cursor-pointer ${
+                        showStreamStats
+                          ? 'bg-cyan-600/80 hover:bg-cyan-500/90 text-white border-cyan-400/50'
+                          : 'bg-black/80 hover:bg-[#1a2438] text-[#c2c9d6] hover:text-white border-white/15'
+                      }`}
+                    >
+                      📊 Stats
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleStopWatchingFeed(activeSpotlightItem)}
@@ -2069,12 +2149,22 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                           : pipCorner === 'top-left'
                             ? 'left-2 right-9'
                             : 'left-2 right-2'
-                      } flex items-center justify-between text-[10px] text-white pointer-events-none`}
+                      } flex items-center justify-between gap-1.5 text-[10px] text-white pointer-events-none`}
                     >
                       <span className="truncate font-medium">
                         {effectivePipKind === 'camera' ? '📹' : '🖥️'}{' '}
                         {activeSpotlightItem.displayName}
                       </span>
+                      {showStreamStats && (
+                        <StreamStatsBadge
+                          feedKey={`${activeSpotlightItem.userId}:${effectivePipKind}`}
+                          displayName={activeSpotlightItem.displayName}
+                          kind={effectivePipKind}
+                          isMe={activeSpotlightItem.isMe}
+                          align="right"
+                          compact
+                        />
+                      )}
                     </div>
                   </div>
                 )}
@@ -2488,6 +2578,18 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                             )}
                           </div>
                         </div>
+
+                        {showStreamStats && (
+                          <div className="relative z-10 flex items-center justify-start pt-1 pointer-events-none">
+                            <StreamStatsBadge
+                              feedKey={item.key}
+                              displayName={item.displayName}
+                              kind={item.kind}
+                              isMe={item.isMe}
+                              align="left"
+                            />
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -2610,6 +2712,17 @@ export function VoiceStage({ channelId }: { channelId: string }) {
                             <span className="text-xs font-medium text-[#8b95a7]">
                               Join room to watch {isScreenTile ? 'screen share' : 'camera'}
                             </span>
+                          )}
+                          {showStreamStats && isConnectedHere && item.isMe && (
+                            <div className="pt-0.5">
+                              <StreamStatsBadge
+                                feedKey={item.key}
+                                displayName={item.displayName}
+                                kind={item.kind}
+                                isMe={true}
+                                align="left"
+                              />
+                            </div>
                           )}
                         </div>
                       ) : (

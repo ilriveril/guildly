@@ -55,6 +55,16 @@ import {
   subscribeToAudioInputDeviceChanges,
   useAudioDevicesStore,
 } from '@/stores/audio-devices-store';
+import {
+  aggregateOutboundFeedStats,
+  extractPeerVideoStats,
+  type FeedStreamStats,
+  type PeerStreamVideoStat,
+  type PeerTrackMapping,
+  type StatsDeltaSample,
+} from './stream-stats';
+
+export type { FeedStreamStats, PeerStreamVideoStat };
 
 const CAMERA_DIMENSIONS: Record<CameraResolution, { width: number; height: number }> = {
   '480p': { width: 854, height: 480 },
@@ -120,6 +130,7 @@ const STORAGE_KEY_PREV_PEER_SCREEN_VOLUMES = 'guildly:voice:prev-peer-screen-vol
 const STORAGE_KEY_INPUT_MODE = 'guildly:voice:input-mode';
 const STORAGE_KEY_PTT_RELEASE_DELAY = 'guildly:voice:ptt-release-delay-ms';
 const STORAGE_KEY_RECEIVE_QUALITY_MODE = 'guildly:voice:receive-quality-mode';
+const STORAGE_KEY_SHOW_STREAM_STATS = 'guildly:voice:show-stream-stats';
 
 interface NetworkInformationLike {
   saveData?: boolean;
@@ -140,6 +151,15 @@ function loadStoredReceiveQualityMode(): ReceiveQualityMode {
     return isReceiveQualityMode(raw) ? raw : 'auto';
   } catch {
     return 'auto';
+  }
+}
+
+function loadStoredShowStreamStats(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(STORAGE_KEY_SHOW_STREAM_STATS) === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -254,6 +274,10 @@ interface VoiceMediaState {
   browserSaveData: boolean;
   /** Computed requested quality tier per watched remote feed (`${userId}:${kind}`). */
   requestedFeedTiers: Record<string, ReceiveQualityTier>;
+  /** Whether the compact live stream stats overlay is toggled on. */
+  showStreamStats: boolean;
+  /** Latest sampled WebRTC video stats keyed by `${userId}:camera` or `${userId}:screen`. */
+  streamStats: Record<string, FeedStreamStats>;
   peerVolumes: Record<string, number>;
   peerScreenVolumes: Record<string, number>;
   prevPeerVolumes: Record<string, number>;
@@ -261,6 +285,8 @@ interface VoiceMediaState {
   pendingVoiceSwitch: { targetChannelId: string } | null;
   whiteboardOpen: boolean;
   setReceiveQualityMode: (mode: ReceiveQualityMode) => void;
+  setShowStreamStats: (show: boolean) => void;
+  toggleShowStreamStats: () => void;
   setPeerVolume: (userId: string, volume: number) => void;
   setPeerScreenVolume: (userId: string, volume: number) => void;
   togglePeerMute: (userId: string) => void;
@@ -347,6 +373,8 @@ export const useVoiceMediaStore = create<VoiceMediaState>()((set, get) => {
     receiveQualityMode: loadStoredReceiveQualityMode(),
     browserSaveData: getBrowserSaveData(),
     requestedFeedTiers: {},
+    showStreamStats: loadStoredShowStreamStats(),
+    streamStats: {},
     peerVolumes: loadStoredVolumes(STORAGE_KEY_PEER_VOLUMES),
     peerScreenVolumes: loadStoredVolumes(STORAGE_KEY_PEER_SCREEN_VOLUMES),
     prevPeerVolumes: loadStoredVolumes(STORAGE_KEY_PREV_PEER_VOLUMES),
@@ -364,6 +392,21 @@ export const useVoiceMediaStore = create<VoiceMediaState>()((set, get) => {
       }
       set({ receiveQualityMode: mode });
       voiceController.reconcileAllWatchQualityHints();
+    },
+    setShowStreamStats: (show) => {
+      try {
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(STORAGE_KEY_SHOW_STREAM_STATS, show ? '1' : '0');
+        }
+      } catch {
+        // ignore storage errors
+      }
+      set({ showStreamStats: show });
+      voiceController.syncStatsPolling();
+    },
+    toggleShowStreamStats: () => {
+      const next = !get().showStreamStats;
+      get().setShowStreamStats(next);
     },
     setPeerVolume: (userId, volume) => applyVolumeUpdate('voice', userId, volume),
     setPeerScreenVolume: (userId, volume) => applyVolumeUpdate('screen', userId, volume),
@@ -463,6 +506,10 @@ class WebRTCVoiceController {
   private unregisterAudioCtx: (() => void) | null = null;
   private vadTimer: ReturnType<typeof setInterval> | null = null;
   private pttReleaseTimer: ReturnType<typeof setTimeout> | null = null;
+  private statsDeltaCache = new Map<string, StatsDeltaSample>();
+  private statsPollTimer: ReturnType<typeof setInterval> | null = null;
+  private statsPollInFlight = false;
+  private statsSubscriberCount = 0;
   private previousRoomPeerIds: Set<string> | null = null;
   private pendingSelfJoinChimeChannelId: string | null = null;
 
@@ -652,6 +699,7 @@ class WebRTCVoiceController {
   }
 
   setInputMode(mode: VoiceInputMode) {
+    this.stopStatsPolling(true);
     this.clearPttReleaseTimer();
     try {
       if (typeof window !== 'undefined') {
@@ -707,7 +755,8 @@ class WebRTCVoiceController {
     if (!st.connectedChannelId) return;
 
     if (pressed) {
-      this.clearPttReleaseTimer();
+      this.stopStatsPolling(true);
+    this.clearPttReleaseTimer();
       if (st.deafened || st.serverMuted) return;
 
       if (!st.pttActive) {
@@ -725,6 +774,7 @@ class WebRTCVoiceController {
     }
 
     // Key released: apply release delay so trailing syllables aren't clipped
+    this.stopStatsPolling(true);
     this.clearPttReleaseTimer();
     const delayMs = clampPttReleaseDelay(st.pttReleaseDelayMs);
     this.pttReleaseTimer = setTimeout(() => {
@@ -1010,6 +1060,7 @@ class WebRTCVoiceController {
     // Clean up any previous room connections first
     this.cleanupMediaAndPeers(false);
     this.mutedBeforeDeafen = null;
+    this.stopStatsPolling(true);
     this.clearPttReleaseTimer();
 
     let muted = false;
@@ -1058,9 +1109,11 @@ class WebRTCVoiceController {
       remoteVideoStreams: {},
       remoteScreenStreams: {},
       watchedFeeds: {},
+      streamStats: {},
       micWarning,
       whiteboardOpen: false,
     });
+    this.syncStatsPolling();
 
     this.previousRoomPeerIds = null;
     const myEntrySound = useEntrySoundStore.getState().entrySound;
@@ -1192,7 +1245,8 @@ class WebRTCVoiceController {
     let nextMicWarning = st.micWarning;
 
     if (nextDeafened) {
-      this.clearPttReleaseTimer();
+      this.stopStatsPolling(true);
+    this.clearPttReleaseTimer();
       this.mutedBeforeDeafen = st.muted;
       nextMuted = true;
     } else {
@@ -2245,7 +2299,8 @@ class WebRTCVoiceController {
       if (isServerMuted !== currentlyServerMuted) {
         useVoiceMediaStore.setState({ serverMuted: isServerMuted });
         if (isServerMuted) {
-          this.clearPttReleaseTimer();
+          this.stopStatsPolling(true);
+    this.clearPttReleaseTimer();
           if (this.micStream) {
             for (const track of this.micStream.getAudioTracks()) {
               track.enabled = false;
@@ -3024,7 +3079,9 @@ class WebRTCVoiceController {
   }
 
   private cleanupMediaAndPeers(resetStore: boolean) {
+    this.stopStatsPolling(resetStore);
     this.stopVoiceActivityDetection();
+    this.stopStatsPolling(true);
     this.clearPttReleaseTimer();
     this.mutedBeforeDeafen = null;
     this.stopCameraResources();
@@ -3075,6 +3132,7 @@ class WebRTCVoiceController {
         remoteScreenStreams: {},
         watchedFeeds: {},
         requestedFeedTiers: {},
+        streamStats: {},
         serverMuted: false,
         pendingVoiceSwitch: null,
         whiteboardOpen: false,
@@ -3120,6 +3178,7 @@ class WebRTCVoiceController {
       return;
     }
 
+    this.stopStatsPolling(true);
     this.clearPttReleaseTimer();
     this.stopCameraResources();
     this.stopDesktopScreenAudio();
@@ -3189,14 +3248,236 @@ class WebRTCVoiceController {
       remoteScreenStreams: {},
       watchedFeeds: {},
       requestedFeedTiers: {},
+      streamStats: {},
       pendingVoiceSwitch: null,
       whiteboardOpen: false,
     });
+    this.syncStatsPolling();
 
     soundFx.play('join');
 
     if (gs.activeChannelId === fromChannelId) {
       gs.setActiveChannel(toChannelId);
+    }
+  }
+
+  /**
+   * Acquires an active interest in WebRTC stream stats (e.g. while a diagnostics popover
+   * or Streams menu is open). Returns an idempotent release callback.
+   */
+  acquireStatsPolling(): () => void {
+    this.statsSubscriberCount += 1;
+    this.syncStatsPolling();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.statsSubscriberCount = Math.max(0, this.statsSubscriberCount - 1);
+      this.syncStatsPolling();
+    };
+  }
+
+  syncStatsPolling() {
+    const st = useVoiceMediaStore.getState();
+    const shouldPoll =
+      Boolean(st.connectedChannelId) && (st.showStreamStats || this.statsSubscriberCount > 0);
+    if (shouldPoll) {
+      if (!this.statsPollTimer) {
+        void this.pollStreamStats();
+        this.statsPollTimer = setInterval(() => {
+          void this.pollStreamStats();
+        }, 1000);
+      }
+    } else {
+      this.stopStatsPolling(true);
+    }
+  }
+
+  private stopStatsPolling(clearStore: boolean) {
+    if (this.statsPollTimer) {
+      clearInterval(this.statsPollTimer);
+      this.statsPollTimer = null;
+    }
+    this.statsPollInFlight = false;
+    this.statsDeltaCache.clear();
+    if (clearStore) {
+      const current = useVoiceMediaStore.getState().streamStats;
+      if (Object.keys(current).length > 0) {
+        useVoiceMediaStore.setState({ streamStats: {} });
+      }
+    }
+  }
+
+  private async pollStreamStats() {
+    if (this.statsPollInFlight) return;
+    const st = useVoiceMediaStore.getState();
+    if (!st.connectedChannelId) {
+      this.stopStatsPolling(true);
+      return;
+    }
+    this.statsPollInFlight = true;
+    try {
+      const sampledAt = Date.now();
+      const myId = this.selfUserId ?? useGuildStore.getState().self?.id ?? null;
+      const nextStats: Record<string, FeedStreamStats> = {};
+      const outboundCameraPeers: PeerStreamVideoStat[] = [];
+      const outboundScreenPeers: PeerStreamVideoStat[] = [];
+
+      const peerEntries = Array.from(this.peers.entries());
+      await Promise.all(
+        peerEntries.map(async ([peerId, pc]) => {
+          if (pc.connectionState === 'closed') return;
+          let report: RTCStatsReport;
+          try {
+            report = await pc.getStats();
+          } catch {
+            return;
+          }
+
+          const transceivers = typeof pc.getTransceivers === 'function' ? pc.getTransceivers() : [];
+          const slots = this.peerSenders.get(peerId);
+          const remoteRoles = this.peerRemoteRoles.get(peerId);
+          const peerPrefs = this.peerWatchPrefs.get(peerId);
+
+          const inboundCameraTrackId = this.peerCameraStreams.get(peerId)?.getVideoTracks()[0]?.id ?? null;
+          const inboundScreenTrackId = this.peerScreenStreams.get(peerId)?.getVideoTracks()[0]?.id ?? null;
+
+          let inboundCameraMid: string | null = null;
+          let inboundScreenMid: string | null = null;
+          let outboundCameraMid: string | null = null;
+          let outboundScreenMid: string | null = null;
+
+          for (const tr of transceivers) {
+            if (!tr.mid) continue;
+            if (slots?.camera && tr.sender === slots.camera) {
+              outboundCameraMid = tr.mid;
+            }
+            if (slots?.screenVideo && tr.sender === slots.screenVideo) {
+              outboundScreenMid = tr.mid;
+            }
+            const recvTrackId = tr.receiver?.track?.id;
+            if (inboundCameraTrackId && recvTrackId === inboundCameraTrackId) {
+              inboundCameraMid = tr.mid;
+            }
+            if (inboundScreenTrackId && recvTrackId === inboundScreenTrackId) {
+              inboundScreenMid = tr.mid;
+            }
+          }
+
+          if (remoteRoles?.midRoles) {
+            for (const [mid, role] of Object.entries(remoteRoles.midRoles)) {
+              if (!inboundCameraMid && role === 'camera') inboundCameraMid = mid;
+              if (!inboundScreenMid && role === 'screenVideo') inboundScreenMid = mid;
+            }
+          }
+
+          const readSenderMaxBitrate = (sender: RTCRtpSender | undefined): number | null => {
+            if (!sender || typeof sender.getParameters !== 'function') return null;
+            try {
+              const mb = sender.getParameters().encodings?.[0]?.maxBitrate;
+              return typeof mb === 'number' && Number.isFinite(mb) ? mb : null;
+            } catch {
+              return null;
+            }
+          };
+
+          const mapping: PeerTrackMapping = {
+            inboundCameraMid,
+            inboundScreenMid,
+            inboundCameraTrackId,
+            inboundScreenTrackId,
+            outboundCameraMid,
+            outboundScreenMid,
+            outboundCameraTrackId: slots?.camera?.track?.id ?? null,
+            outboundScreenTrackId: slots?.screenVideo?.track?.id ?? null,
+            outboundCameraMaxBitrateBps: readSenderMaxBitrate(slots?.camera),
+            outboundScreenMaxBitrateBps: readSenderMaxBitrate(slots?.screenVideo),
+            outboundCameraTier: peerPrefs?.camera ? peerPrefs.cameraQuality : null,
+            outboundScreenTier: peerPrefs?.screen ? peerPrefs.screenQuality : null,
+            inboundCameraTier: st.requestedFeedTiers[`${peerId}:camera`] ?? null,
+            inboundScreenTier: st.requestedFeedTiers[`${peerId}:screen`] ?? null,
+          };
+
+          const extracted = extractPeerVideoStats(
+            peerId,
+            report,
+            mapping,
+            this.statsDeltaCache,
+            sampledAt,
+          );
+
+          for (const item of extracted) {
+            if (item.direction === 'inbound') {
+              const feedKey = `${peerId}:${item.kind}`;
+              nextStats[feedKey] = {
+                feedKey,
+                userId: peerId,
+                kind: item.kind,
+                direction: 'inbound',
+                bitrateBps: item.bitrateBps,
+                totalBitrateBps: item.bitrateBps,
+                targetMaxBitrateBps: null,
+                tier: item.tier,
+                width: item.width,
+                height: item.height,
+                fps: item.fps,
+                codec: item.codec,
+                implementation: item.implementation,
+                qualityLimitationReason: null,
+                packetLossPct: item.packetLossPct,
+                jitterMs: item.jitterMs,
+                rttMs: item.rttMs,
+                availableOutgoingBitrateBps: item.availableOutgoingBitrateBps,
+                active: item.active,
+                peers: [item],
+                sampledAt,
+              };
+            } else if (item.kind === 'camera') {
+              outboundCameraPeers.push(item);
+            } else {
+              outboundScreenPeers.push(item);
+            }
+          }
+        }),
+      );
+
+      // Aggregate local outbound camera & screen share stats (even with 0 active viewers so
+      // the streamer can still inspect their configured target cap & viewer count).
+      if (myId) {
+        const isSharingScreen = Boolean(
+          this.screenStream?.getVideoTracks().some((t) => t.readyState === 'live'),
+        );
+        const isSharingCamera = Boolean(
+          this.cameraStream?.getVideoTracks().some((t) => t.readyState === 'live'),
+        );
+        if (isSharingCamera || outboundCameraPeers.length > 0) {
+          const camCfg = this.getEffectiveCameraConfig(isSharingScreen);
+          nextStats[`${myId}:camera`] = aggregateOutboundFeedStats(
+            myId,
+            'camera',
+            outboundCameraPeers,
+            camCfg.maxBitrate,
+            sampledAt,
+          );
+        }
+        if (isSharingScreen || outboundScreenPeers.length > 0) {
+          const screenCfg = this.getEffectiveScreenConfig();
+          nextStats[`${myId}:screen`] = aggregateOutboundFeedStats(
+            myId,
+            'screen',
+            outboundScreenPeers,
+            screenCfg.maxBitrate,
+            sampledAt,
+          );
+        }
+      }
+
+      // Guard against race if polling was stopped while awaiting pc.getStats()
+      if (this.statsPollTimer) {
+        useVoiceMediaStore.setState({ streamStats: nextStats });
+      }
+    } finally {
+      this.statsPollInFlight = false;
     }
   }
 }
